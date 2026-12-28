@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GENESIS · Verification</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/pages.js">
+</script>
+</head>
+<body>
+<main>
+<nav>
+<b>
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<path d="M16 2L29 9V23L16 30L3 23V9Z M3 9L16 16L29 9M16 16V30"/>
+</svg>GENESIS</b>
+<a href="/">Explorer</a>
+<a href="/ledger">Block history</a>
+<a href="/verify" aria-current="page">Verification</a>
+<span id="count"></span></nav>
+<div class="bar"><small>Local / Verification</small><div id="status" role="status">Ready</div></div>
+<div class="work"><h1>Chain verification</h1><p>Check stored digests, signatures, links, proposer order and simulated votes. This is a local educational ledger.</p>
+<section><small>Integrity check</small><h2 id="verdict">Checking…</h2><p id="detail"></p><button id="check">Verify again</button><button id="save" class="minor">Save report</button></section></div>
+<footer>GENESIS · Local workspace</footer></main></body></html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GENESIS · Explorer</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js">
+</script>
+</head>
+<body>
+<main>
+<nav>
+<b>
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<path d="M16 2L29 9V23L16 30L3 23V9Z M3 9L16 16L29 9M16 16V30"/>
+</svg>GENESIS</b>
+<a href="/" aria-current="page">Explorer</a>
+<a href="/ledger">Block history</a>
+<a href="/verify">Verification</a>
+<span id="count"></span></nav>
+
+<div class="bar">
+<div>
+<small>Educational ledger · simulated votes</small>
+<h1>Block explorer</h1></div>
+<div class="row">
+<input aria-label="Block height" type="number" id="height" min="0" value="0">
+<button id="find" class="minor">Find height</button>
+<button id="verify">Verify chain</button></div>
+</div>
+<div class="box" id="chain">
+<div class="row">
+<small>Recent blocks / newest first</small>
+<small id="tip">
+</small></div>
+<div id="blocks" class="empty" data-help="Sign your first record to start a local chain."></div>
+</div>
+<div class="bar">
+<small>Local workspace</small>
+<div role="status" id="status">Ready</div></div>
+<div class="grid">
+<aside id="proposal">
+<h2>Propose a record</h2>
+<label>Record text<input id="record" value="Document review completed">
+</label>
+<div class="bar">
+<small>Simulated validators</small>
+<strong id="quorum">
+</strong></div>
+<div class="votes">
+<label>
+<input type="checkbox" id="A" checked> A</label>
+<label>
+<input type="checkbox" id="B" checked> B</label>
+<label>
+<input type="checkbox" id="C" checked> C</label></div>
+<button id="add">Sign and append →</button>
+<p>Two votes required. Each record uses a disposable signing key. No real assets.</p>
+</aside>
+<section>
+<div class="bar">
+<h2>Record details</h2>
+<small>Ed25519 / SHA-256</small></div>
+<div id="results" class="empty" data-help="Select a block to inspect its signature."></div>
+</section></div>
+<footer>GENESIS &nbsp; / &nbsp; Local data only</footer>
+</main>
+</body>
+</html>
