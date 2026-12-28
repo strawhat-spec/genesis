@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GENESIS · Ledger explorer</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js">
+</script>
+</head>
+<body>
+<main>
+<header>
+<span id="count">
+</span>
+<small>GENESIS / LOCAL</small>
+<h1>Ledger explorer</h1>
+<p>Inspect a local educational ledger with signed records and simulated validator votes.</p>
+</header>
+<div id="status" role="status">Ready</div>
+<div class="grid">
+<section>
+<h2>Propose a record</h2>
+<label>Sample text<input id=record value="Document review completed">
+</label>
+<p>Simulated validators · two votes required</p>
+<label>
+<input type=checkbox id=A checked> Validator A</label>
+<label>
+<input type=checkbox id=B checked> Validator B</label>
+<label>
+<input type=checkbox id=C checked> Validator C</label>
+<button id=add>Sign and append</button>
+<button class=minor id=verify>Verify chain</button>
+<h2>Find a block</h2>
+<label>Height<input type=number min=0 value=0 id=height>
+</label>
+<button id=find>Look up</button>
+</section>
+<section>
+<h2>Block history</h2>
+<p>One disposable signing key per record. No real assets or distributed consensus.</p>
+<div id=results>
+</div>
+</section>
+</div>
+</main>
+</body>
+</html>

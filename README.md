@@ -1,15 +1,44 @@
-# GENESIS — Blockchain tools
+# GENESIS — Ledger explorer
 
-Standalone browser demo by Muhammad Taimoor. Build an educational hash-linked chain with simulated votes. Select at least two validators. No signatures, network or currency. Use localhost or HTTPS if Web Crypto is disabled.
+**Local development version 0.2** · Muhammad Taimoor
 
-## Run
-Open index.html, or run `python -m http.server 8080 --bind 127.0.0.1` here and visit http://127.0.0.1:8080. Use sample data. Inputs are in memory and reset on reload.
+Append Ed25519-signed sample blocks with SHA-256 links, rotating proposers and simulated two-of-three votes. Inspect signatures, look up heights and verify stored records.
 
-## Architecture and tests
-The form, browser logic and presentation live in index.html. No external dependencies, database, accounts or server API. Run `node test.mjs` with Node 24 for core checks. Browser UI testing is separate.
+## Start locally
+
+Use Python 3.12 with SQLite support. Run these commands in this repository.
+
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements.txt
+    python server.py
+
+On Windows PowerShell, replace the second command with **.\.venv\Scripts\Activate.ps1**.
+
+Open [the local app](http://127.0.0.1:8105/). Set the PORT environment variable to change the port. Stop with Ctrl+C.
+
+## Try it
+
+Append two blocks and inspect the previous digest. Select only one validator to check rejection.
+
+## Architecture
+
+- server.py serves the frontend and JSON API over loopback.
+- service.py implements application logic. schema.sql creates version 1 tables in local-data/genesis.db on startup.
+- ui.html, app.js and style.css provide the separate frontend.
+- Read current state with GET /api/state. Send JSON via POST to /api/blocks, /api/verify, /api/block. See test_api.py for examples.
+- Run **python -m unittest -v** for real HTTP tests against temporary databases and **node --check app.js** for syntax checks.
+
+## Boundaries
+
+Single-user development server with no accounts, TLS or production isolation. Keep it on loopback. Use trusted sample data. Local data persists unencrypted across restarts. Do not commit local data or environments.
+
+Educational simulation only. No network, real consensus, token or authenticated identity. Votes are simulated selections covered by a block signature. One ephemeral signing key per block. No external trust anchor.
 
 ## Next milestone
-Add signed records, durable storage and a multi-node replay test.
 
-## Publishing
-Use this folder alone as the root of the genesis repository. Optional static hosting can serve index.html. Review visibility and license before publishing. No hosting enabled by this package.
+Add persistent test identities and a separate multi-process replay experiment.
+
+## Previous demo
+
+The earlier standalone prototype remains in index.html with node test.mjs for its original smoke tests. It runs independently and does not use the new API. Use **python server.py** for the full local version.

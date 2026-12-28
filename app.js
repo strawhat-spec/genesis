@@ -1,0 +1,88 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, text = '') => {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  return item;
+};
+async function api(route = 'state', data) {
+  const res = await fetch('/api/' + route, data === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+  });
+  const result = await res.json();
+  if (!res.ok) throw Error(result.error || 'Unable to process request');
+  return result;
+}
+function bind(control, action) {
+  if (typeof control === 'string') control = $(control);
+  control.onclick = async () => {
+    control.disabled = true;
+    $('status').textContent = 'Working…';
+    try {
+      const message = await action();
+      $('status').textContent = typeof message === 'string' ? message : 'Updated';
+    } catch (err) {
+      $('status').textContent = err.message;
+    } finally {
+      control.disabled = false;
+    }
+  };
+}
+function button(text, action) {
+  const b = el('button', text);
+  b.className = 'minor';
+  bind(b, action);
+  return b;
+}
+function card(id, heading, text) {
+  const item = el('article');
+  item.append(el('h3', heading), el('p', text));
+  $(id).append(item);
+  return item;
+}
+function bytes(file) {
+  if (file.size > 5242880) throw Error('Choose a file up to 5 MiB');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(Error('File read failed'));
+    reader.readAsDataURL(file);
+  });
+}
+function save(name, content, type = 'text/plain') {
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([content], {type}));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+let tip;
+function display(list){
+  $('results').replaceChildren();
+  for(const b of list){
+    const row=card('results','Block '+b.height+' · proposer '+b.proposer,b.record+'\nVotes '+JSON.parse(b.votes).join(', ')+'\nSHA-256 '+b.digest);
+    const details=el('details');
+    details.append(el('summary','Signature and previous block'),el('p','Ed25519 '+b.signature+'\nPublic key '+b.public+'\nPrevious '+b.previous));
+    row.append(details);
+  }
+}
+async function refresh(){
+  const {chain,blocks}=await api();
+  tip=chain.tip;
+  $('count').textContent=chain.valid?chain.count+' verified blocks':'Verification failed at '+chain.at;
+  display(blocks);
+}
+bind('add',async()=>{
+  const votes=['A','B','C'].filter(id=>$(id).checked);
+  await api('blocks',{record:$('record').value,votes,tip});
+  await refresh();
+  return 'Signed and appended';
+});
+bind('verify',async()=>{await refresh();return $('count').textContent});
+bind('find',async()=>{
+  const list=await api('block',{height:$('height').value});
+  display(list);
+  return list.length?'Block found':'No block at this height';
+});
+
+refresh().catch(err => $('status').textContent = err.message);
