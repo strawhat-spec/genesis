@@ -1,6 +1,6 @@
 # GENESIS — Ledger explorer
 
-**Local development version 0.2** · Muhammad Taimoor
+**Local development version 0.3** · Muhammad Taimoor
 
 Append Ed25519-signed sample blocks with SHA-256 links, rotating proposers and simulated two-of-three votes. Inspect signatures, look up heights and verify stored records.
 
@@ -16,6 +16,12 @@ Use Python 3.12 with SQLite support. Run these commands in this repository.
 On Windows PowerShell, replace the second command with **.\.venv\Scripts\Activate.ps1**.
 
 Open [the local app](http://127.0.0.1:8105/). Set the PORT environment variable to change the port. Stop with Ctrl+C.
+
+## Workspace pages
+
+- `/` — Explorer
+- `/ledger` — Block history
+- `/verify` — Verification
 
 ## Try it
 
@@ -42,3 +48,9 @@ Add persistent test identities and a separate multi-process replay experiment.
 ## Previous demo
 
 The earlier standalone prototype remains in index.html with node test.mjs for its original smoke tests. It runs independently and does not use the new API. Use **python server.py** for the full local version.
+
+## Release boundary
+
+The Python server is the entry point for the local product. The legacy index.html is a separate browser example. Do not expose the loopback development server to public traffic. A public release requires user isolation, resource quotas, persistent storage, backups and monitoring.
+
+Run `python -m unittest -v` and `node --check pages.js` before review.
