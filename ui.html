@@ -10,44 +10,61 @@
 </head>
 <body>
 <main>
-<nav aria-label="Workspace">
-<b><i aria-hidden="true"></i>GENESIS</b><span>Ledger sandbox</span>
-<span id="count"></span></nav>
-<header>
-<svg aria-hidden="true" viewBox="0 0 300 170" fill="none" stroke="currentColor">
-<defs><linearGradient id="glow" x2="1" y2="1"><stop stop-color="white"/><stop offset=".45" stop-color="currentColor"/><stop offset="1" stop-color="#884a0b"/></linearGradient></defs>
-<g transform="translate(93 62)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g><g transform="translate(206 62)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g><g transform="translate(150 4)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g></svg>
-<small>Propose · Sign · Verify</small>
-<h1>Ledger explorer</h1>
-<p>Inspect a local educational ledger with signed records and simulated validator votes.</p>
-</header>
-<div class="bar"><strong>Local workspace</strong><div id="status" role="status">Ready</div></div>
-<div class="grid">
-<section>
-<h2>Propose a record</h2>
-<label>Sample text<input id=record value="Document review completed">
-</label>
-<p>Simulated validators · two votes required</p>
-<label>
-<input type=checkbox id=A checked> Validator A</label>
-<label>
-<input type=checkbox id=B checked> Validator B</label>
-<label>
-<input type=checkbox id=C checked> Validator C</label>
-<button id=add>Sign and append</button>
-<button class=minor id=verify>Verify chain</button>
-<h2>Find a block</h2>
-<label>Height<input type=number min=0 value=0 id=height>
-</label>
-<button id=find>Look up</button>
-</section>
-<section>
-<h2>Block history</h2>
-<p>One disposable signing key per record. No real assets or distributed consensus.</p>
-<div id="results" aria-live="polite"></div>
-</section>
+<nav>
+<b>
+<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+<path d="M16 2L29 9V23L16 30L3 23V9Z M3 9L16 16L29 9M16 16V30"/>
+</svg>GENESIS</b>
+<a href="#chain">Chain</a>
+<a href="#proposal">Propose</a>
+<a href="#results">Ledger</a>
+<span id="count"></span>
+</nav>
+<div class="bar">
+<div>
+<small>Educational ledger · simulated votes</small>
+<h1>Block explorer</h1></div>
+<div class="row">
+<input aria-label="Block height" type="number" id="height" min="0" value="0">
+<button id="find" class="minor">Find height</button>
+<button id="verify">Verify chain</button></div>
 </div>
-<footer>GENESIS &nbsp; / &nbsp; Data stays on this computer</footer>
+<div class="box" id="chain">
+<div class="row">
+<small>Recent blocks / newest first</small>
+<small id="tip">
+</small></div>
+<div id="blocks" class="empty" data-help="Sign your first record to start a local chain."></div>
+</div>
+<div class="bar">
+<small>Local workspace</small>
+<div role="status" id="status">Ready</div></div>
+<div class="grid">
+<aside id="proposal">
+<h2>Propose a record</h2>
+<label>Record text<input id="record" value="Document review completed">
+</label>
+<div class="bar">
+<small>Simulated validators</small>
+<strong id="quorum">
+</strong></div>
+<div class="votes">
+<label>
+<input type="checkbox" id="A" checked> A</label>
+<label>
+<input type="checkbox" id="B" checked> B</label>
+<label>
+<input type="checkbox" id="C" checked> C</label></div>
+<button id="add">Sign and append →</button>
+<p>Two votes required. Each record uses a disposable signing key. No real assets.</p>
+</aside>
+<section>
+<div class="bar">
+<h2>Record details</h2>
+<small>Ed25519 / SHA-256</small></div>
+<div id="results" class="empty" data-help="Select a block to inspect its signature."></div>
+</section></div>
+<footer>GENESIS &nbsp; / &nbsp; Local data only</footer>
 </main>
 </body>
 </html>

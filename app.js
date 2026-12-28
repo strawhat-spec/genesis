@@ -70,6 +70,13 @@ async function refresh(){
   const {chain,blocks}=await api();
   tip=chain.tip;
   $('count').textContent=chain.valid?chain.count+' verified blocks':'Verification failed at '+chain.at;
+  $('tip').textContent=tip?'Tip '+tip.slice(0,18)+'…':'';
+  $('blocks').replaceChildren();
+  for(const b of [...blocks].sort((a,b)=>b.height-a.height).slice(0,10)){
+    const tile=el('button','#'+b.height+' · '+b.digest.slice(0,8));
+    tile.onclick=()=>{$('height').value=b.height;$('find').click()};
+    $('blocks').append(tile);
+  }
   display(blocks);
 }
 bind('add',async()=>{
@@ -86,3 +93,11 @@ bind('find',async()=>{
 });
 
 refresh().catch(err => $('status').textContent = err.message);
+
+
+const checks=Array.from(document.querySelectorAll('.votes input'));
+function tally(){
+  const n=checks.filter(c=>c.checked).length;
+  $('quorum').textContent=n+' / 3 '+(n>=2?'· Quorum':'· Need 2');
+}
+checks.forEach(c=>c.onchange=tally);tally();
