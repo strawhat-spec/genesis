@@ -10,14 +10,18 @@
 </head>
 <body>
 <main>
+<nav aria-label="Workspace">
+<b><i aria-hidden="true"></i>GENESIS</b><span>Ledger sandbox</span>
+<span id="count"></span></nav>
 <header>
-<span id="count">
-</span>
-<small>GENESIS / LOCAL</small>
+<svg aria-hidden="true" viewBox="0 0 300 170" fill="none" stroke="currentColor">
+<defs><linearGradient id="glow" x2="1" y2="1"><stop stop-color="white"/><stop offset=".45" stop-color="currentColor"/><stop offset="1" stop-color="#884a0b"/></linearGradient></defs>
+<g transform="translate(93 62)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g><g transform="translate(206 62)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g><g transform="translate(150 4)"><path fill="url(#glow)" d="M0 0L46 24V73L0 98L-46 73V24Z"/><path d="M-46 24L0 49L46 24M0 49V98"/></g></svg>
+<small>Propose · Sign · Verify</small>
 <h1>Ledger explorer</h1>
 <p>Inspect a local educational ledger with signed records and simulated validator votes.</p>
 </header>
-<div id="status" role="status">Ready</div>
+<div class="bar"><strong>Local workspace</strong><div id="status" role="status">Ready</div></div>
 <div class="grid">
 <section>
 <h2>Propose a record</h2>
@@ -40,10 +44,10 @@
 <section>
 <h2>Block history</h2>
 <p>One disposable signing key per record. No real assets or distributed consensus.</p>
-<div id=results>
-</div>
+<div id="results" aria-live="polite"></div>
 </section>
 </div>
+<footer>GENESIS &nbsp; / &nbsp; Data stays on this computer</footer>
 </main>
 </body>
 </html>
