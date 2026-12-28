@@ -1,0 +1,22 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>GENESIS | Blockchain tools</title><style>*{box-sizing:border-box}body{background:#f5efff;color:#211530;font:17px/1.55 system-ui;margin:0}main{max-width:780px;margin:auto;padding:5vw}h1{margin:5px 0;font-size:40px}button,input,textarea{font:inherit;border-radius:14px;border:1px solid #d7c8ed;padding:10px 14px;max-width:100%;margin:6px 3px}input:not([type=checkbox]),textarea,output{display:block;width:100%;margin:10px 0}textarea{height:155px;font:15px/1.5 monospace}button{background:#5929bb;color:white;cursor:pointer}button:disabled{opacity:.5}output{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:20px;border-radius:15px}canvas{width:49%;border-radius:12px}small{color:#6324bc;font-weight:bold}</style><main><small>LOCAL DEMO / BLOCKCHAIN TOOLS</small><h1>GENESIS</h1><p>Build an educational hash-linked chain with simulated votes. Select at least two validators. No signatures, network or currency. Use localhost or HTTPS if Web Crypto is disabled.</p><input aria-label="Record" id=record value="Sample record 01"><p>Validator votes</p><label><input type=checkbox checked id=A> A </label><label><input type=checkbox checked id=B> B </label><label><input type=checkbox checked id=C> C </label><p><button id=go>Add block</button></p><output id=out aria-live=polite>Ready. Data resets on reload.</output></main>
+<script>
+const by=id=>document.getElementById(id),report=s=>by('out').textContent=s
+async function add(chain,raw,votes){
+ if(!raw.trim())throw Error('Enter a sample record.')
+ if(new Set(votes.filter(x=>['A','B','C'].includes(x))).size<2)throw Error('At least two distinct votes required.')
+ const height=chain.length,previous=height?chain[height-1].hash:'0',record=raw.trim()
+ const input=new TextEncoder().encode(JSON.stringify([height,previous,record]))
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',input)),x=>x.toString(16).padStart(2,'0')).join('')
+ return {height,previous,record,hash}
+}
+function init(){
+ let chain=[]
+ by('go').onclick=async()=>{by('go').disabled=true
+ try{if(!globalThis.crypto?.subtle)throw Error('Open on localhost or HTTPS for Web Crypto.')
+ chain.push(await add(chain,by('record').value,['A','B','C'].filter(id=>by(id).checked)))
+ report(JSON.stringify([...chain].reverse(),null,2))
+ }catch(e){report(e.message)}finally{by('go').disabled=false}}
+}
+
+init()
+</script></html>
