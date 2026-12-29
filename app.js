@@ -66,8 +66,8 @@ function display(list){
     row.append(details);
   }
 }
-async function refresh(){
-  const {chain,blocks}=await api();
+async function refresh(snapshot){
+  const {chain,blocks}=snapshot||await api();
   tip=chain.tip;
   $('count').textContent=chain.valid?chain.count+' verified blocks':'Verification failed at '+chain.at;
   $('tip').textContent=tip?'Tip '+tip.slice(0,18)+'…':'';
@@ -77,12 +77,12 @@ async function refresh(){
     tile.onclick=()=>{$('height').value=b.height;$('find').click()};
     $('blocks').append(tile);
   }
-  display(blocks);
+  display(blocks.slice(0,10));
 }
 bind('add',async()=>{
   const votes=['A','B','C'].filter(id=>$(id).checked);
-  await api('blocks',{record:$('record').value,votes,tip});
-  await refresh();
+  const result=await api('blocks',{record:$('record').value,votes,tip});
+  await refresh(result?.chain&&Array.isArray(result.blocks)?result:null);
   return 'Signed and appended';
 });
 bind('verify',async()=>{await refresh();return $('count').textContent});

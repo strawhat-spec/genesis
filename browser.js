@@ -7,6 +7,7 @@ async function api(route='state',data){
     const raw=localStorage.getItem(storageKey)
     const db=raw?JSON.parse(raw):{blocks:[]}
     const result=await processRequest(db,route,data)
+    if(['state', 'verify', 'block'].includes(route))return result
     const updated=JSON.stringify(db)
     if(updated!==raw){
       requireInput(updated.length<1800000,'Local storage limit reached. Export your work before clearing it.')
@@ -55,7 +56,7 @@ async function processRequest({blocks},route,data){
  if(route==='state')return {chain,blocks:[...blocks].reverse()}
  requireInput(chain.valid&&chain.tip===data.tip,'Refresh and verify the ledger first.')
  requireInput(data.votes.length>=2,'Choose at least two validators.')
- requireInput(data.record.trim()&&data.record.length<=1000&&blocks.length<250,'Use 1–1000 characters. Limit 250 blocks.')
+ requireInput(data.record.trim()&&data.record.length<=1000&&blocks.length<1000,'Use 1–1000 characters. Limit 1000 blocks.')
  let pair
  try{pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}
  catch{throw Error('This browser needs Ed25519 support. Please update it.')}
@@ -63,5 +64,7 @@ async function processRequest({blocks},route,data){
  const b={height,previous:chain.tip,proposer:'ABC'[height%3],record:data.record.trim(),votes:JSON.stringify(data.votes),public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
  b.signature=hex(await crypto.subtle.sign('Ed25519',pair.privateKey,payload(b)))
  b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
+ requireInput(await crypto.subtle.verify('Ed25519',pair.publicKey,decodeHex(b.signature),payload(b)),'Signature check failed')
  blocks.push(b)
+ return {chain:{count:blocks.length,valid:true,tip:b.digest},blocks:blocks.slice(-10).reverse()}
 }
