@@ -1,0 +1,67 @@
+'use strict'
+const storageKey='genesis.workspace.v1'
+function requireInput(ok,message){if(!ok)throw Error(message)}
+function localTime(){return new Date().toISOString().slice(0,19).replace('T',' ')}
+async function api(route='state',data){
+  const execute=async()=>{
+    const raw=localStorage.getItem(storageKey)
+    const db=raw?JSON.parse(raw):{blocks:[]}
+    const result=await processRequest(db,route,data)
+    const updated=JSON.stringify(db)
+    if(updated!==raw){
+      requireInput(updated.length<1800000,'Local storage limit reached. Export your work before clearing it.')
+      localStorage.setItem(storageKey,updated)
+    }
+    return result
+  }
+  requireInput(navigator.locks,'Please use a browser with Web Locks over HTTPS.')
+  return navigator.locks.request(storageKey,execute)
+}
+document.getElementById('eraseLocal').onclick=async()=>{
+  if(confirm('Permanently clear this app’s saved data in this browser?')){
+    await navigator.locks.request(storageKey,()=>localStorage.removeItem(storageKey))
+    location.assign('/')
+  }
+}
+addEventListener('storage',event=>{
+  if(event.key===storageKey)document.getElementById('status').textContent='Data changed in another tab. Reload to see the latest version.'
+})
+const encode=value=>new TextEncoder().encode(JSON.stringify(value))
+const hex=buffer=>Array.from(new Uint8Array(buffer),n=>n.toString(16).padStart(2,'0')).join('')
+function decodeHex(s){
+ requireInput(typeof s==='string'&&/^(?:[a-f0-9]{2})+$/.test(s),'Invalid encoding')
+ return Uint8Array.from(s.match(/../g),n=>parseInt(n,16))
+}
+function payload(b){return encode([b.height,b.previous,b.proposer,b.record,b.votes,b.public])}
+async function checkBlocks(blocks){
+ let tip=''
+ for(const [height,b] of blocks.entries()){
+   try{
+     const key=await crypto.subtle.importKey('raw',decodeHex(b.public),'Ed25519',false,['verify'])
+     const votes=JSON.parse(b.votes)
+     requireInput(Array.isArray(votes)&&votes.every(id=>['A','B','C'].includes(id))&&new Set(votes).size>=2,'Votes missing')
+     requireInput(b.height===height&&b.previous===tip&&b.proposer==='ABC'[height%3]&&
+       b.digest===hex(await crypto.subtle.digest('SHA-256',payload(b)))&&
+       await crypto.subtle.verify('Ed25519',key,decodeHex(b.signature),payload(b)),'Invalid record')
+     tip=b.digest
+   }catch{return {valid:false,at:height,count:blocks.length,tip}}
+ }
+ return {valid:true,tip,count:blocks.length}
+}
+async function processRequest({blocks},route,data){
+ if(route==='block')return blocks.filter(b=>String(b.height)===data.height)
+ const chain=await checkBlocks(blocks)
+ if(route==='verify')return chain
+ if(route==='state')return {chain,blocks:[...blocks].reverse()}
+ requireInput(chain.valid&&chain.tip===data.tip,'Refresh and verify the ledger first.')
+ requireInput(data.votes.length>=2,'Choose at least two validators.')
+ requireInput(data.record.trim()&&data.record.length<=1000&&blocks.length<250,'Use 1–1000 characters. Limit 250 blocks.')
+ let pair
+ try{pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}
+ catch{throw Error('This browser needs Ed25519 support. Please update it.')}
+ const height=blocks.length
+ const b={height,previous:chain.tip,proposer:'ABC'[height%3],record:data.record.trim(),votes:JSON.stringify(data.votes),public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
+ b.signature=hex(await crypto.subtle.sign('Ed25519',pair.privateKey,payload(b)))
+ b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
+ blocks.push(b)
+}

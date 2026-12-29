@@ -92,9 +92,23 @@ async function start(){
       $('count').textContent=snapshot.checked;
     };
     show(state.chain);
-    bind('check',async()=>show(await api('verify',{})));
+    bind('check',async()=>{
+      $('save').disabled=true;
+      $('verdict').textContent='Checking stored records…';
+      $('detail').textContent='';
+      $('count').textContent='';
+      try{
+        show(await api('verify',{}));
+        $('save').disabled=false;
+      }catch(error){
+        $('verdict').textContent='Verification unavailable';
+        $('detail').textContent='Retry the check before downloading a report.';
+        throw error;
+      }
+    });
     $('save').onclick=()=>save('verification.json',JSON.stringify(snapshot,null,2),'application/json');
   }
 
 }
 start().catch(e=>feedback(e.message));
+
