@@ -38,6 +38,16 @@ with sync_playwright() as pw:
  click('#check');see('#verdict','2 verified')
  p.goto(url+'/ledger')
  see('#list','Block 1')
+ result=p.evaluate('''async()=>{const blocks=[]
+ for(let i=0;i<1000;i++){
+   const pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])
+   const b={height:i,previous:blocks.at(-1)?.digest||'',proposer:'ABC'[i%3],record:'Sample',votes:'["A","B"]',public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
+   b.signature=hex(await crypto.subtle.sign('Ed25519',pair.privateKey,payload(b)))
+   b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
+   blocks.push(b)
+ }
+ const verified=await checkBlocks(blocks);return verified.valid?verified.count:0}''')
+ assert result==1000
  for width in [360,1280]:
   p.set_viewport_size({'width':width,'height':820})
   for path in ['']+routes.split():
