@@ -86,11 +86,13 @@ async function start(){
     function render(){
       offset=0
       const term=$('find').value.trim().toLowerCase()
-      shown=state.blocks.filter(b=>/^#\d+$/.test(term)?term==='#'+b.height:
+      const range=/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
+      const first=Number(range?.[1]),last=Number(range?.[2]??range?.[1])
+      shown=state.blocks.filter(b=>range?b.height>=first&&b.height<=last:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
       if($('order').value==='asc')shown.reverse()
       $('save').disabled=!shown.length
-      feedback(shown.length+' matching records')
+      feedback(first>last?'Start with the smaller height.':shown.length+' matching records')
       draw()
     }
     function draw(){

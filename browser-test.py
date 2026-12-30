@@ -77,6 +77,11 @@ with sync_playwright() as pw:
  assert p.locator('#list h3').first.inner_text()=='Block 0'
  with p.expect_download() as ordered: click('#save')
  assert [b['height'] for b in json.loads(ordered.value.path().read_text())]==list(range(101))
+ p.fill('#find','#80-2')
+ assert p.is_disabled('#save')
+ p.fill('#find','#02-#80')
+ with p.expect_download() as subset: click('#save')
+ assert [r['height'] for r in json.loads(subset.value.path().read_text())]==list(range(2,81))
  p.fill('#find','#100')
  see('#list','Block 100')
  for width in [360,1280]:
