@@ -85,6 +85,15 @@ with sync_playwright() as pw:
  with p.expect_download() as chosen: click('#save')
  matches=json.loads(chosen.value.path().read_text())
  assert matches and len(matches)<101 and all(row['proposer']=='A' for row in matches)
+ p.fill('#find','#30-60')
+ click('#list summary >> nth=0')
+ click('button:text("Show in full ledger") >> visible=true')
+ assert p.input_value('#find')==''
+ click('button:text("Return to filtered ledger")')
+ assert p.input_value('#find')=='#30-60' and proposer.input_value()=='A'
+ assert p.locator('#list article').count()==11
+ assert p.locator('#list details[open] summary:focus').count()==1
+ p.fill('#find','')
  proposer.select_option('')
  jump=p.get_by_label('Ledger page number')
  jump.fill('2')

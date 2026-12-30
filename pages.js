@@ -79,7 +79,10 @@ async function start(){
       option(proposer,'Proposer '+id,id)
     }
     proposer.onchange=()=>render()
-    $('find').after(proposer)
+    const restore=el('button','Return to filtered ledger')
+    restore.hidden=true
+    restore.className='minor'
+    $('find').after(proposer,restore)
     let shown,offset=0
     const limit=50,controls=el('div'),range=el('span')
     const back=el('button','Previous page')
@@ -169,6 +172,18 @@ async function start(){
           const context=el('button','Show in full ledger')
           context.className='minor'
           context.onclick=()=>{
+            const saved={term:$('find').value,author:proposer.value,order:$('order').value,offset}
+            restore.hidden=false
+            restore.onclick=()=>{
+              $('find').value=saved.term
+              proposer.value=saved.author
+              $('order').value=saved.order
+              restore.hidden=true
+              restore.onclick=null
+              render(saved.offset)
+              const target=$('list').children[shown.findIndex(x=>x.height===b.height)-saved.offset]?.querySelector('details')
+              if(target){target.open=true;target.querySelector('summary').focus()}
+            }
             proposer.value=''
             $('find').value=''
             const index=state.blocks.findIndex(record=>record.height===b.height)
