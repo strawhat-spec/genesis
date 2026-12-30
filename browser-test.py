@@ -36,6 +36,12 @@ with sync_playwright() as pw:
  see('#count','2 verified')
  p.goto(url+'/verify')
  click('#check');see('#verdict','2 verified')
+ see('#detail','2 of 2 verified')
+ import json
+ with p.expect_download() as report: click('#save')
+ snapshot=json.loads(report.value.path().read_text())
+ assert snapshot['verified']==2 and snapshot['uncheckedAfterFailure']==0
+ assert 'simulated votes' in snapshot['scope']
  p.goto(url+'/ledger')
  see('#list','Block 1')
  p.fill('#find','#1')
