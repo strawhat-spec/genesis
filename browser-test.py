@@ -44,6 +44,10 @@ with sync_playwright() as pw:
  click('button:text("Previous #0")')
  see('#list','Block 0')
  click('#list summary')
+ with p.expect_download() as block: click('button:text("Download block #0")')
+ import json
+ record=json.loads(block.value.path().read_text())
+ assert record['height']==0 and record['digest'] and record['signature']
  click('button:text("Next #1")')
  see('#list','Block 1')
  p.fill('#find','#100')
