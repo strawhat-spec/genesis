@@ -82,6 +82,15 @@ with sync_playwright() as pw:
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
  assert p.locator('#list details[open] summary:focus').count()==1
+ click('button:text-is("Pin block #99")')
+ click('button:text("Next page")')
+ p.locator('#list summary').first.click()
+ click('button:text-is("Compare with #50")')
+ see('section[aria-live]','Height difference · 49')
+ see('section[aria-live]','Non-adjacent blocks')
+ click('button:text("Clear pinned block")')
+ assert not p.locator('button:text("Clear pinned block")').count()
+ click('button:text("First page")')
  click('summary:text("Block map")')
  proposer=p.get_by_label('Filter by proposer')
  see('#status','Heights #0–#100 · Distinct proposers: 3')

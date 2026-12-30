@@ -158,6 +158,19 @@ async function start(){
     chainView.append(el('summary','Block map · current page'),strip)
     strip.className='rail'
     $('list').before(chainView)
+    const comparison=el('section'),clear=el('button','Clear pinned block')
+    comparison.setAttribute('aria-live','polite')
+    comparison.tabIndex=-1
+    comparison.hidden=true
+    chainView.before(comparison)
+    let pinned=null
+    clear.onclick=()=>{
+      pinned=null
+      comparison.hidden=true
+      comparison.replaceChildren()
+      draw()
+      $('list').querySelector('summary')?.focus()
+    }
     function draw(){
       chainView.hidden=!shown.length
       strip.replaceChildren()
@@ -172,6 +185,26 @@ async function start(){
         const details=el('details');
         details.append(el('summary','Signature & votes'),el('p',b.signature+'\nVotes: '+b.votes));
         details.append(el('p','Previous digest · '+(b.previous||'First block')))
+        const compare=el('button',pinned?'Compare with #'+b.height:'Pin block #'+b.height)
+        compare.className='minor'
+        compare.disabled=pinned===b
+        compare.onclick=()=>{
+          if(!pinned){
+            pinned=b
+            comparison.hidden=false
+            comparison.replaceChildren(el('h3','Pinned block #'+b.height),el('p','Choose another block on any page.'),clear)
+            draw()
+          }else{
+            const [low,high]=[pinned,b].sort((x,y)=>x.height-y.height)
+            const gap=high.height-low.height
+            comparison.replaceChildren(el('h3','Pinned block #'+pinned.height+' vs #'+b.height),
+              el('p','Height difference · '+gap),
+              el('p',gap===1?(high.previous===low.digest?'Matching previous digest':'Previous digest differs'):'Non-adjacent blocks'),
+              ...[pinned,b].map(x=>el('p','#'+x.height+' · '+(x.proposer||'Unknown')+' · '+x.record)),clear)
+          }
+          comparison.focus()
+        }
+        details.append(compare)
         for(const n of [b.height-1,b.height+1]){
           if(!available.has(n))continue
           const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
