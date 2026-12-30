@@ -73,6 +73,10 @@ with sync_playwright() as pw:
  click('button:text("Next page")')
  assert p.locator('#list article').count()==1
  assert p.is_disabled('button:text("Next page")')
+ p.select_option('#order','asc')
+ assert p.locator('#list h3').first.inner_text()=='Block 0'
+ with p.expect_download() as ordered: click('#save')
+ assert [b['height'] for b in json.loads(ordered.value.path().read_text())]==list(range(101))
  p.fill('#find','#100')
  see('#list','Block 100')
  for width in [360,1280]:
