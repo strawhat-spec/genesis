@@ -60,8 +60,21 @@ with sync_playwright() as pw:
    b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
    blocks.push(b)
  }
+ localStorage.setItem(storageKey,JSON.stringify({blocks:blocks.slice(0,101)}))
  const verified=await checkBlocks(blocks);return verified.valid?verified.count:0}''')
  assert result==1000
+ p.reload()
+ see('#list','Block 100')
+ assert p.locator('#list article').count()==50
+ click('button:text("Next page")')
+ see('#list','Block 50')
+ with p.expect_download() as all_rows: click('#save')
+ assert len(json.loads(all_rows.value.path().read_text()))==101
+ click('button:text("Next page")')
+ assert p.locator('#list article').count()==1
+ assert p.is_disabled('button:text("Next page")')
+ p.fill('#find','#100')
+ see('#list','Block 100')
  for width in [360,1280]:
   p.set_viewport_size({'width':width,'height':820})
   for path in ['']+routes.split():

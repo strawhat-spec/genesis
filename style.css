@@ -85,9 +85,11 @@ nav a:hover{transform:translateY(-2px)}
 #status{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
 @view-transition{navigation:auto}
-.work{animation:arrive .48s cubic-bezier(.2,.75,.2,1)}
+.work{animation:enterWork .48s cubic-bezier(.2,.75,.2,1)}
 .deck article{animation:arrive .5s both}
 .deck article:nth-child(2){animation-delay:.08s}
 .deck article:nth-child(3){animation-delay:.16s}
 }
+@keyframes enterWork{from{opacity:0;transform:translateY(10px)}}
 @keyframes arrive{from{opacity:0;transform:perspective(800px) rotateX(6deg)}}
+

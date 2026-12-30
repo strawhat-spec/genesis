@@ -72,14 +72,32 @@ async function start(){
   $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
     const available=new Set(state.blocks.map(b=>b.height))
-    let shown;
+    let shown,offset=0
+    const limit=50,controls=el('div'),range=el('span')
+    const back=el('button','Previous page')
+    back.className='minor'
+    back.onclick=()=>{offset-=limit;draw()}
+    const forward=el('button','Next page')
+    forward.className='minor'
+    forward.onclick=()=>{offset+=limit;draw()}
+    controls.className='rail'
+    controls.append(back,range,forward)
+    $('list').before(controls)
     function render(){
+      offset=0
       const term=$('find').value.trim().toLowerCase()
       shown=state.blocks.filter(b=>/^#\d+$/.test(term)?term==='#'+b.height:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
       $('save').disabled=!shown.length
       feedback(shown.length+' matching records')
-      renderList(shown,b=>{
+      draw()
+    }
+    function draw(){
+      controls.hidden=shown.length<=limit
+      back.disabled=offset===0
+      forward.disabled=offset+limit>=shown.length
+      range.textContent=(offset+1)+'–'+Math.min(offset+limit,shown.length)+' of '+shown.length
+      renderList(shown.slice(offset,offset+limit),b=>{
         const row=card('list','Block '+b.height,b.record+'\n'+b.digest);
         const details=el('details');
         details.append(el('summary','Signature & votes'),el('p',b.signature+'\nVotes: '+b.votes));
