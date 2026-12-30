@@ -85,6 +85,11 @@ with sync_playwright() as pw:
  click('summary:text("Block map")')
  proposer=p.get_by_label('Filter by proposer')
  see('#status','Heights #0–#100 · Distinct proposers: 3')
+ click('summary:text("Proposer activity")')
+ click('button:text("Filter proposer A · 34 of 101")')
+ assert proposer.input_value()=='A'
+ click('button:text("Clear proposer A")')
+ assert proposer.input_value()==''
  proposer.select_option('A')
  see('#status','Heights #0–#99 · Distinct proposers: 1')
  with p.expect_download() as chosen: click('#save')

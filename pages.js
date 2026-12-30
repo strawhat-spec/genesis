@@ -83,6 +83,9 @@ async function start(){
     restore.hidden=true
     restore.className='minor'
     $('find').after(proposer,restore)
+    const breakdown=el('details'),authorsPanel=el('div')
+    breakdown.append(el('summary','Proposer activity'),authorsPanel)
+    $('list').before(breakdown)
     let shown,offset=0
     const limit=50,controls=el('div'),range=el('span')
     const back=el('button','Previous page')
@@ -131,11 +134,21 @@ async function start(){
       $('save').disabled=!shown.length
       // Report the full filtered selection, including off-screen pages.
       let low=Infinity,high=-Infinity
-      const authors=new Set()
+      const authors=new Map()
       for(const b of shown){
         low=Math.min(low,b.height)
         high=Math.max(high,b.height)
-        if(b.proposer)authors.add(b.proposer)
+        if(b.proposer)authors.set(b.proposer,(authors.get(b.proposer)||0)+1)
+      }
+      authorsPanel.replaceChildren()
+      breakdown.hidden=!authors.size
+      for(const [id,n] of [...authors].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])))){
+        const active=proposer.value===String(id)
+        const pick=el('button',(active?'Clear proposer ':'Filter proposer ')+id+' · '+n+' of '+shown.length)
+        const bar=el('progress')
+        bar.max=shown.length;bar.value=n;bar.setAttribute('aria-label','Share for '+id)
+        pick.onclick=()=>{proposer.value=active?'':String(id);render();proposer.focus()}
+        authorsPanel.append(pick,bar,el('br'))
       }
       const span=shown.length?' · Heights #'+low+'–#'+high+' · Distinct proposers: '+authors.size:''
       feedback(first>last?'Start with the smaller height.':shown.length+' matching records'+span)
