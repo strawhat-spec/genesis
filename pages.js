@@ -86,7 +86,12 @@ async function start(){
     firstPage.onclick=()=>{offset=0;draw()}
     lastPage.onclick=()=>{offset=Math.floor((shown.length-1)/limit)*limit;draw()}
     range.setAttribute('role','status')
-    controls.append(firstPage,back,range,forward,lastPage)
+    const savePage=el('button','Save current page')
+    savePage.onclick=()=>{
+      const records=shown.slice(offset,offset+limit)
+      if(records.length)save('ledger-page-'+(offset/limit+1)+'.json',JSON.stringify(records,null,2),'application/json')
+    }
+    controls.append(firstPage,back,range,forward,lastPage,savePage)
     $('list').before(controls)
     function render(start=0){
       offset=start

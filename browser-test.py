@@ -74,6 +74,8 @@ with sync_playwright() as pw:
  assert p.locator('#list h3').first.inner_text()=='Block 100'
  click('button:text("Next page")')
  see('#list','Block 50')
+ with p.expect_download() as page: click('button:text("Save current page")')
+ assert [r['height'] for r in json.loads(page.value.path().read_text())]==list(range(50,0,-1))
  with p.expect_download() as all_rows: click('#save')
  assert len(json.loads(all_rows.value.path().read_text()))==101
  click('button:text("Next page")')
