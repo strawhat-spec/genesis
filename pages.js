@@ -88,6 +88,7 @@ async function start(){
       const term=$('find').value.trim().toLowerCase()
       shown=state.blocks.filter(b=>/^#\d+$/.test(term)?term==='#'+b.height:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
+      if($('order').value==='asc')shown.reverse()
       $('save').disabled=!shown.length
       feedback(shown.length+' matching records')
       draw()
@@ -119,7 +120,7 @@ async function start(){
         row.append(details);
       });
     }
-    render();$('find').oninput=render;
+    render();$('find').oninput=$('order').onchange=render;
     $('save').onclick=()=>save('ledger.json',JSON.stringify(shown,null,2),'application/json');
   }else{
     let snapshot;
