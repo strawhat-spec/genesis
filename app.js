@@ -67,7 +67,7 @@ function display(list){
   }
 }
 async function refresh(snapshot){
-  const {chain,blocks}=snapshot||await api();
+  const {chain,blocks}=snapshot||await api(typeof storageKey==='string'?'recent':'state');
   tip=chain.tip;
   $('count').textContent=chain.valid?chain.count+' verified blocks':'Verification failed at '+chain.at;
   $('tip').textContent=tip?'Tip '+tip.slice(0,18)+'…':'';
