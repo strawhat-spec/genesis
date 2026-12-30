@@ -81,7 +81,12 @@ async function start(){
     forward.className='minor'
     forward.onclick=()=>{offset+=limit;draw()}
     controls.className='rail'
-    controls.append(back,range,forward)
+    const firstPage=el('button','First page'),lastPage=el('button','Last page')
+    firstPage.className=lastPage.className='minor'
+    firstPage.onclick=()=>{offset=0;draw()}
+    lastPage.onclick=()=>{offset=Math.floor((shown.length-1)/limit)*limit;draw()}
+    range.setAttribute('role','status')
+    controls.append(firstPage,back,range,forward,lastPage)
     $('list').before(controls)
     function render(start=0){
       offset=start
@@ -97,8 +102,8 @@ async function start(){
     }
     function draw(){
       controls.hidden=shown.length<=limit
-      back.disabled=offset===0
-      forward.disabled=offset+limit>=shown.length
+      firstPage.disabled=back.disabled=offset===0
+      lastPage.disabled=forward.disabled=offset+limit>=shown.length
       range.textContent=(offset+1)+'–'+Math.min(offset+limit,shown.length)+' of '+shown.length
       renderList(shown.slice(offset,offset+limit),b=>{
         const row=card('list','Block '+b.height,b.record+'\n'+b.digest);
