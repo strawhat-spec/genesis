@@ -153,9 +153,15 @@ async function start(){
   }else{
     let snapshot;
     const show=chain=>{
-      snapshot={checked:new Date().toISOString(),...chain};
+      const verified=chain.valid?chain.count:chain.at
+      snapshot={...chain,checked:new Date().toISOString(),verified,
+        uncheckedAfterFailure:chain.valid?0:chain.count-verified-1,
+        scope:'Local ledger with simulated votes'};
       $('verdict').textContent=chain.valid?(chain.count?chain.count+' verified blocks':'No records yet'):'Failed at height '+chain.at;
-      $('detail').textContent=chain.valid&&chain.count?'Tip · '+chain.tip:'Append a record in the explorer or inspect your local history.';
+      $('detail').textContent=chain.valid
+        ?(chain.count?'Tip · '+chain.tip:'Append a record in the explorer or inspect your local history.')
+        :verified+' verified before failure · '+snapshot.uncheckedAfterFailure+' later blocks unchecked'
+      $('detail').append(el('p',snapshot.scope+' · '+verified+' of '+chain.count+' verified'))
       $('count').textContent=snapshot.checked;
     };
     show(state.chain);
