@@ -95,6 +95,9 @@ async function start(){
           }
           details.append(jump)
         }
+        details.append(button('Download block #'+b.height,async()=>{
+          save('block-'+b.height+'.json',JSON.stringify(b,null,2),'application/json')
+        }))
         row.append(details);
       });
     }
