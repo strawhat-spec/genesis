@@ -83,8 +83,8 @@ async function start(){
     controls.className='rail'
     controls.append(back,range,forward)
     $('list').before(controls)
-    function render(){
-      offset=0
+    function render(start=0){
+      offset=start
       const term=$('find').value.trim().toLowerCase()
       const range=/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
       const first=Number(range?.[1]),last=Number(range?.[2]??range?.[1])
@@ -119,10 +119,25 @@ async function start(){
         details.append(button('Download block #'+b.height,async()=>{
           save('block-'+b.height+'.json',JSON.stringify(b,null,2),'application/json')
         }))
+        if(shown.length!==state.blocks.length){
+          const context=el('button','Show in full ledger')
+          context.className='minor'
+          context.onclick=()=>{
+            $('find').value=''
+            const index=state.blocks.findIndex(record=>record.height===b.height)
+            const position=$('order').value==='asc'?state.blocks.length-index-1:index
+            render(Math.floor(position/limit)*limit)
+            const target=$('list').children[position%limit].querySelector('details')
+            target.open=true
+            target.querySelector('summary').focus()
+            target.scrollIntoView({block:'center'})
+          }
+          details.append(context)
+        }
         row.append(details);
       });
     }
-    render();$('find').oninput=$('order').onchange=render;
+    render();$('find').oninput=$('order').onchange=()=>render();
     $('save').onclick=()=>save('ledger.json',JSON.stringify(shown,null,2),'application/json');
   }else{
     let snapshot;
