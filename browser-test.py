@@ -78,6 +78,12 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ proposer=p.get_by_label('Filter by proposer')
+ proposer.select_option('A')
+ with p.expect_download() as chosen: click('#save')
+ matches=json.loads(chosen.value.path().read_text())
+ assert matches and len(matches)<101 and all(row['proposer']=='A' for row in matches)
+ proposer.select_option('')
  jump=p.get_by_label('Ledger page number')
  jump.fill('2')
  jump.press('Enter')
