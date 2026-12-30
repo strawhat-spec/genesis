@@ -79,7 +79,9 @@ with sync_playwright() as pw:
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
  proposer=p.get_by_label('Filter by proposer')
+ see('#status','Heights #0–#100 · Distinct proposers: 3')
  proposer.select_option('A')
+ see('#status','Heights #0–#99 · Distinct proposers: 1')
  with p.expect_download() as chosen: click('#save')
  matches=json.loads(chosen.value.path().read_text())
  assert matches and len(matches)<101 and all(row['proposer']=='A' for row in matches)
