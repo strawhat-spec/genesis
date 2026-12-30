@@ -87,6 +87,10 @@ with sync_playwright() as pw:
  p.locator('#list summary').first.click()
  click('button:text-is("Compare with #50")')
  see('section[aria-live]','Height difference · 49')
+ see('section[aria-live]','Full range · 50 blocks')
+ with p.expect_download() as span:click('button:text("Export block range")')
+ import json
+ assert [b['height'] for b in json.loads(span.value.path().read_text())]==list(range(50,100))
  see('section[aria-live]','Non-adjacent blocks')
  click('button:text("Clear pinned block")')
  assert not p.locator('button:text("Clear pinned block")').count()

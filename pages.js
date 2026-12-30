@@ -197,8 +197,16 @@ async function start(){
           }else{
             const [low,high]=[pinned,b].sort((x,y)=>x.height-y.height)
             const gap=high.height-low.height
+            // Compare the whole inclusive span regardless of pagination or search.
+            const span=state.blocks.filter(x=>x.height>=low.height&&x.height<=high.height)
+              .sort((a,b)=>a.height-b.height)
+            const authors=new Set(span.map(x=>x.proposer).filter(Boolean))
+            const download=el('button','Export block range')
+            download.onclick=()=>save('blocks-'+low.height+'-'+high.height+'.json',
+              JSON.stringify(span,null,2),'application/json')
             comparison.replaceChildren(el('h3','Pinned block #'+pinned.height+' vs #'+b.height),
               el('p','Height difference · '+gap),
+              el('p','Full range · '+span.length+' blocks · '+authors.size+' known proposers'),download,
               el('p',gap===1?(high.previous===low.digest?'Matching previous digest':'Previous digest differs'):'Non-adjacent blocks'),
               ...[pinned,b].map(x=>el('p','#'+x.height+' · '+(x.proposer||'Unknown')+' · '+x.record)),clear)
           }
