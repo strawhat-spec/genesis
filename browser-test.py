@@ -78,6 +78,13 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ jump=p.get_by_label('Ledger page number')
+ jump.fill('2')
+ jump.press('Enter')
+ assert p.locator('#list h3').first.inner_text()=='Block 50'
+ jump.fill('4')
+ click('button:text("Go to page")')
+ assert p.locator('#list h3').first.inner_text()=='Block 50'
  click('button:text("Last page")')
  assert p.is_disabled('button:text("Last page")')
  assert p.locator('#list h3').first.inner_text()=='Block 0'

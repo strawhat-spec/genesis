@@ -91,7 +91,22 @@ async function start(){
       const records=shown.slice(offset,offset+limit)
       if(records.length)save('ledger-page-'+(offset/limit+1)+'.json',JSON.stringify(records,null,2),'application/json')
     }
-    controls.append(firstPage,back,range,forward,lastPage,savePage)
+    const page=el('input')
+    page.type='number'
+    page.min='1'
+    page.setAttribute('aria-label','Ledger page number')
+    page.style.width='6em'
+    const jump=el('button','Go to page')
+    jump.className='minor'
+    jump.onclick=()=>{
+      if(!page.value||!page.reportValidity()){page.focus();return}
+      offset=(page.valueAsNumber-1)*limit
+      draw()
+      $('list').querySelector('summary')?.focus()
+    }
+    page.required=true
+    page.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();jump.click()}}
+    controls.append(firstPage,back,range,forward,lastPage,page,jump,savePage)
     $('list').before(controls)
     function render(start=0){
       offset=start
@@ -107,6 +122,8 @@ async function start(){
       draw()
     }
     function draw(){
+      page.max=String(Math.max(1,Math.ceil(shown.length/limit)))
+      page.value=String(1+Math.floor(offset/limit))
       controls.hidden=shown.length<=limit
       firstPage.disabled=back.disabled=offset===0
       lastPage.disabled=forward.disabled=offset+limit>=shown.length
