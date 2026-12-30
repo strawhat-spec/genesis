@@ -71,13 +71,30 @@ async function start(){
 
   $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
+    const available=new Set(state.blocks.map(b=>b.height))
     let shown;
     function render(){
-      shown=state.blocks.filter(b=>[b.height,b.record,b.digest].join(' ').toLowerCase().includes($('find').value.toLowerCase()));
+      const term=$('find').value.trim().toLowerCase()
+      shown=state.blocks.filter(b=>/^#\d+$/.test(term)?term==='#'+b.height:
+        [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
+      $('save').disabled=!shown.length
+      feedback(shown.length+' matching records')
       renderList(shown,b=>{
         const row=card('list','Block '+b.height,b.record+'\n'+b.digest);
         const details=el('details');
         details.append(el('summary','Signature & votes'),el('p',b.signature+'\nVotes: '+b.votes));
+        details.append(el('p','Previous digest · '+(b.previous||'First block')))
+        for(const n of [b.height-1,b.height+1]){
+          if(!available.has(n))continue
+          const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
+          jump.className='minor'
+          jump.onclick=()=>{
+            $('find').value='#'+n
+            render()
+            $('list').querySelector('summary')?.focus()
+          }
+          details.append(jump)
+        }
         row.append(details);
       });
     }
@@ -111,4 +128,5 @@ async function start(){
 
 }
 start().catch(e=>feedback(e.message));
+
 
