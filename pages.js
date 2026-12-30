@@ -126,7 +126,16 @@ async function start(){
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
       if($('order').value==='asc')shown.reverse()
       $('save').disabled=!shown.length
-      feedback(first>last?'Start with the smaller height.':shown.length+' matching records')
+      // Report the full filtered selection, including off-screen pages.
+      let low=Infinity,high=-Infinity
+      const authors=new Set()
+      for(const b of shown){
+        low=Math.min(low,b.height)
+        high=Math.max(high,b.height)
+        if(b.proposer)authors.add(b.proposer)
+      }
+      const span=shown.length?' · Heights #'+low+'–#'+high+' · Distinct proposers: '+authors.size:''
+      feedback(first>last?'Start with the smaller height.':shown.length+' matching records'+span)
       draw()
     }
     function draw(){
