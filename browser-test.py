@@ -66,6 +66,12 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ click('button:text("Last page")')
+ assert p.is_disabled('button:text("Last page")')
+ assert p.locator('#list h3').first.inner_text()=='Block 0'
+ click('button:text("First page")')
+ assert p.is_disabled('button:text("First page")')
+ assert p.locator('#list h3').first.inner_text()=='Block 100'
  click('button:text("Next page")')
  see('#list','Block 50')
  with p.expect_download() as all_rows: click('#save')
