@@ -84,6 +84,17 @@ with sync_playwright() as pw:
  assert [r['height'] for r in json.loads(subset.value.path().read_text())]==list(range(2,81))
  p.fill('#find','#100')
  see('#list','Block 100')
+ click('#list summary')
+ click('button:text("Show in full ledger")')
+ assert p.input_value('#find')==''
+ assert p.locator('#list details[open] summary:focus').count()==1
+ assert p.locator('#list h3').first.inner_text()=='Block 100'
+ p.select_option('#order','desc')
+ p.fill('#find','#12')
+ click('#list summary')
+ click('button:text("Show in full ledger")')
+ assert p.locator('#list article:has(details[open]) h3').inner_text()=='Block 12'
+ assert p.locator('#list article').count()==50
  for width in [360,1280]:
   p.set_viewport_size({'width':width,'height':820})
   for path in ['']+routes.split():
