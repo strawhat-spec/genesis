@@ -7,7 +7,7 @@ async function api(route='state',data){
     const raw=localStorage.getItem(storageKey)
     const db=raw?JSON.parse(raw):{blocks:[]}
     const result=await processRequest(db,route,data)
-    if(['state', 'verify', 'block'].includes(route))return result
+    if(['state', 'recent', 'verify', 'block'].includes(route))return result
     const updated=JSON.stringify(db)
     if(updated!==raw){
       requireInput(updated.length<1800000,'Local storage limit reached. Export your work before clearing it.')
@@ -53,6 +53,8 @@ async function processRequest({blocks},route,data){
  if(route==='block')return blocks.filter(b=>String(b.height)===data.height)
  const chain=await checkBlocks(blocks)
  if(route==='verify')return chain
+ // Verify every block above before limiting the dashboard snapshot.
+ if(route==='recent')return {chain,blocks:blocks.slice(-10).reverse()}
  if(route==='state')return {chain,blocks:[...blocks].reverse()}
  requireInput(chain.valid&&chain.tip===data.tip,'Refresh and verify the ledger first.')
  requireInput(data.votes.length>=2,'Choose at least two validators.')

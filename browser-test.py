@@ -63,6 +63,12 @@ with sync_playwright() as pw:
  localStorage.setItem(storageKey,JSON.stringify({blocks:blocks.slice(0,101)}))
  const verified=await checkBlocks(blocks);return verified.valid?verified.count:0}''')
  assert result==1000
+ recent=p.evaluate("""async()=>{
+   const {chain,blocks}=await api('recent')
+   return [chain.valid,chain.count,blocks.map(b=>b.height)]
+ }""")
+ assert recent==[True,101,list(range(100,90,-1))]
+ assert p.evaluate("async()=> (await api('state')).blocks.length")==101
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
