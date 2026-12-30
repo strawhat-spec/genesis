@@ -72,6 +72,14 @@ async function start(){
   $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
     const available=new Set(state.blocks.map(b=>b.height))
+    const proposer=el('select')
+    proposer.setAttribute('aria-label','Filter by proposer')
+    option(proposer,'All proposers','')
+    for(const id of [...new Set(state.blocks.map(b=>b.proposer).filter(Boolean))].sort()){
+      option(proposer,'Proposer '+id,id)
+    }
+    proposer.onchange=()=>render()
+    $('find').after(proposer)
     let shown,offset=0
     const limit=50,controls=el('div'),range=el('span')
     const back=el('button','Previous page')
@@ -114,8 +122,8 @@ async function start(){
       const onward=/^#(\d+)\s*-$/.exec(term)
       const range=onward||/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
       const first=Number(range?.[1]),last=onward?Infinity:Number(range?.[2]??range?.[1])
-      shown=state.blocks.filter(b=>range?b.height>=first&&b.height<=last:
-        [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
+      shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
+        [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
       if($('order').value==='asc')shown.reverse()
       $('save').disabled=!shown.length
       feedback(first>last?'Start with the smaller height.':shown.length+' matching records')
@@ -138,6 +146,7 @@ async function start(){
           const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
           jump.className='minor'
           jump.onclick=()=>{
+            proposer.value=''
             $('find').value='#'+n
             render()
             $('list').querySelector('summary')?.focus()
@@ -151,6 +160,7 @@ async function start(){
           const context=el('button','Show in full ledger')
           context.className='minor'
           context.onclick=()=>{
+            proposer.value=''
             $('find').value=''
             const index=state.blocks.findIndex(record=>record.height===b.height)
             const position=$('order').value==='asc'?state.blocks.length-index-1:index
