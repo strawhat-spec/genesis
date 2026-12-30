@@ -38,6 +38,16 @@ with sync_playwright() as pw:
  click('#check');see('#verdict','2 verified')
  p.goto(url+'/ledger')
  see('#list','Block 1')
+ p.fill('#find','#1')
+ assert p.locator('#list article').count()==1
+ click('#list summary')
+ click('button:text("Previous #0")')
+ see('#list','Block 0')
+ click('#list summary')
+ click('button:text("Next #1")')
+ see('#list','Block 1')
+ p.fill('#find','#100')
+ assert p.is_disabled('#save')
  result=p.evaluate('''async()=>{const blocks=[]
  for(let i=0;i<1000;i++){
    const pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])
