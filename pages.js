@@ -91,8 +91,9 @@ async function start(){
     function render(start=0){
       offset=start
       const term=$('find').value.trim().toLowerCase()
-      const range=/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
-      const first=Number(range?.[1]),last=Number(range?.[2]??range?.[1])
+      const onward=/^#(\d+)\s*-$/.exec(term)
+      const range=onward||/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
+      const first=Number(range?.[1]),last=onward?Infinity:Number(range?.[2]??range?.[1])
       shown=state.blocks.filter(b=>range?b.height>=first&&b.height<=last:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term))
       if($('order').value==='asc')shown.reverse()
