@@ -78,6 +78,11 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ click('summary:text("Block map")')
+ assert p.locator('[aria-label="Matching previous digest"]').count()==49
+ click('button:text("#99 · A")')
+ assert p.locator('#list details[open] summary:focus').count()==1
+ click('summary:text("Block map")')
  proposer=p.get_by_label('Filter by proposer')
  see('#status','Heights #0–#100 · Distinct proposers: 3')
  proposer.select_option('A')

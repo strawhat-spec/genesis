@@ -141,7 +141,13 @@ async function start(){
       feedback(first>last?'Start with the smaller height.':shown.length+' matching records'+span)
       draw()
     }
+    const chainView=el('details'),strip=el('div')
+    chainView.append(el('summary','Block map · current page'),strip)
+    strip.className='rail'
+    $('list').before(chainView)
     function draw(){
+      chainView.hidden=!shown.length
+      strip.replaceChildren()
       page.max=String(Math.max(1,Math.ceil(shown.length/limit)))
       page.value=String(1+Math.floor(offset/limit))
       controls.hidden=shown.length<=limit
@@ -196,6 +202,22 @@ async function start(){
           }
           details.append(context)
         }
+        const tile=el('button','#'+b.height+' · '+(b.proposer||'Unknown'))
+        tile.className='minor'
+        tile.onclick=()=>{
+          details.open=true
+          details.querySelector('summary').focus()
+          row.scrollIntoView({block:'center'})
+        }
+        const previous=shown[offset+strip.querySelectorAll('button').length-1]
+        if(strip.childElementCount){
+          const [lo,hi]=previous.height<b.height?[previous,b]:[b,previous]
+          const contiguous=hi.height===lo.height+1
+          const link=el('span',contiguous?(hi.previous===lo.digest?'↔':'Mismatch'):'…')
+          link.setAttribute('aria-label',contiguous?(hi.previous===lo.digest?'Matching previous digest':'Digest mismatch'):'Filtered gap')
+          strip.append(link)
+        }
+        strip.append(tile)
         row.append(details);
       });
     }
