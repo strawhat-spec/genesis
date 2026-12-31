@@ -142,7 +142,30 @@ refresh().catch(err => $('status').textContent = err.message);
 
 
 const checks=Array.from(document.querySelectorAll('.votes input'));
+// Simulate abstentions separately from the proposal form and ledger.
+const scenarios=el('details'),rounds=el('div'),summary=el('p')
+scenarios.id='scenarios'
+scenarios.append(el('summary','Simulate validator availability'),
+  el('p','Preview the current votes if a validator is offline. These scenarios leave the proposal unchanged.'),summary,rounds)
+$('add').after(scenarios)
+function simulate(){
+  const selected=proposal().votes
+  const ids=checks.map(c=>c.id)
+  let passed=0
+  rounds.replaceChildren()
+  for(const offline of ids){
+    const votes=selected.filter(v=>v!==offline)
+    const result=votes.length>=2
+    if(result)passed++
+    const row=el('article')
+    row.append(el('strong',offline+' offline · '+(result?'Quorum':'Blocked')),
+      el('p','Available votes · '+(votes.join(', ')||'None')))
+    rounds.append(row)
+  }
+  summary.textContent=passed+' of 3 single-outage scenarios retain quorum.'
+}
 function tally(){
+  simulate()
   const n=checks.filter(c=>c.checked).length;
   $('quorum').textContent=n+' / 3 '+(n>=2?'· Quorum':'· Need 2');
 }
