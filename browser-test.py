@@ -107,6 +107,15 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ assert not p.locator('#list details button').count()
+ summary=p.get_by_text('Signature & votes · Block #100',exact=True)
+ summary.focus()
+ summary.press('Enter')
+ p.locator('#list button:text-is("Download block #100")').wait_for()
+ assert p.locator('#list details:has(button)').count()==1
+ summary.press('Enter')
+ summary.press('Enter')
+ assert p.locator('#list button:text-is("Download block #100")').count()==1
  click('#density summary')
  see('#density','101 of 101 blocks')
  assert p.locator('#density button').count()<=24
