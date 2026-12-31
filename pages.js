@@ -71,7 +71,44 @@ async function start(){
 
   $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
-    const available=new Set(state.blocks.map(b=>b.height))
+    const byHeight=new Map(state.blocks.map(b=>[b.height,b]))
+    const available=new Set(byHeight.keys())
+    const neighborhood=el('section')
+    neighborhood.id='neighborhood'
+    neighborhood.hidden=true
+    neighborhood.tabIndex=-1
+    $('list').before(neighborhood)
+    function explore(block){
+      const nodes=el('div'),heading=el('h3','Chain neighbors of #'+block.height)
+      nodes.className='rail'
+      const close=el('button','Close chain view')
+      close.onclick=()=>{
+        neighborhood.hidden=true
+        $('find').focus()
+      }
+      neighborhood.replaceChildren(heading,el('p','Full ledger · Arrows follow stored previous digests. This view does not change your filter.'),nodes,el('p',block.record),close)
+      let prior=null
+      for(const height of [block.height-1,block.height,block.height+1]){
+        const item=byHeight.get(height)
+        if(!item)continue
+        if(prior){
+          const linked=item.previous===prior.digest
+          const edge=el('strong',linked?'← Linked':'× Mismatch')
+          edge.title='Block #'+height+' references '+String(item.previous).slice(0,12)
+          nodes.append(edge)
+        }
+        const tile=el('button','#'+height+' · '+item.proposer+' · '+item.digest.slice(0,8))
+        tile.setAttribute('aria-label','Explore block '+height)
+        tile.disabled=item===block
+        tile.title=item.digest
+        tile.onclick=()=>explore(item)
+        nodes.append(tile)
+        prior=item
+      }
+      neighborhood.hidden=false
+      neighborhood.focus()
+      neighborhood.scrollIntoView({block:'nearest'})
+    }
     const proposer=el('select')
     proposer.setAttribute('aria-label','Filter by proposer')
     option(proposer,'All proposers','')
@@ -212,7 +249,9 @@ async function start(){
           }
           comparison.focus()
         }
-        details.append(compare)
+        const inspect=el('button','Explore links #'+b.height)
+        inspect.onclick=()=>explore(b)
+        details.append(compare,inspect)
         for(const n of [b.height-1,b.height+1]){
           if(!available.has(n))continue
           const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)

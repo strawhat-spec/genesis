@@ -92,6 +92,14 @@ with sync_playwright() as pw:
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
  assert p.locator('#list details[open] summary:focus').count()==1
+ click('button:text-is("Explore links #99")')
+ see('#neighborhood','Chain neighbors of #99')
+ assert p.locator('#neighborhood strong').all_inner_texts()==['← Linked','← Linked']
+ p.get_by_role('button',name='Explore block 100',exact=True).click()
+ assert p.locator('#neighborhood strong').count()==1
+ p.get_by_role('button',name='Explore block 99',exact=True).click()
+ click('button:text("Close chain view")')
+ assert p.is_hidden('#neighborhood')
  click('button:text-is("Pin block #99")')
  click('button:text("Next page")')
  p.locator('#list summary').first.click()
