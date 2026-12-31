@@ -275,6 +275,83 @@ async function start(){
       draw()
       $('list').querySelector('summary')?.focus()
     }
+    function addDetailControls(details,b){
+      details.append(el('p',b.signature+'\nVotes: '+b.votes));
+      details.append(el('p','Previous digest · '+(b.previous||'First block')))
+      const compare=el('button',pinned?'Compare with #'+b.height:'Pin block #'+b.height)
+      compare.className='minor'
+      compare.disabled=pinned===b
+      compare.onclick=()=>{
+        if(!pinned){
+          pinned=b
+          comparison.hidden=false
+          comparison.replaceChildren(el('h3','Pinned block #'+b.height),el('p','Choose another block on any page.'),clear)
+          draw()
+        }else{
+          const [low,high]=[pinned,b].sort((x,y)=>x.height-y.height)
+          const gap=high.height-low.height
+          // Compare the whole inclusive span regardless of pagination or search.
+          const span=state.blocks.filter(x=>x.height>=low.height&&x.height<=high.height)
+            .sort((a,b)=>a.height-b.height)
+          const authors=new Set(span.map(x=>x.proposer).filter(Boolean))
+          const download=el('button','Export block range')
+          download.onclick=()=>save('blocks-'+low.height+'-'+high.height+'.json',
+            JSON.stringify(span,null,2),'application/json')
+          comparison.replaceChildren(el('h3','Pinned block #'+pinned.height+' vs #'+b.height),
+            el('p','Height difference · '+gap),
+            el('p','Full range · '+span.length+' blocks · '+authors.size+' known proposers'),download,
+            el('p',gap===1?(high.previous===low.digest?'Matching previous digest':'Previous digest differs'):'Non-adjacent blocks'),
+            ...[pinned,b].map(x=>el('p','#'+x.height+' · '+(x.proposer||'Unknown')+' · '+x.record)),clear)
+        }
+        comparison.focus()
+      }
+      const inspect=el('button','Explore links #'+b.height)
+      inspect.onclick=()=>explore(b)
+      details.append(compare,inspect)
+      for(const n of [b.height-1,b.height+1]){
+        if(!available.has(n))continue
+        const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
+        jump.className='minor'
+        jump.onclick=()=>{
+          proposer.value=''
+          $('find').value='#'+n
+          render()
+          $('list').querySelector('summary')?.focus()
+        }
+        details.append(jump)
+      }
+      details.append(button('Download block #'+b.height,async()=>{
+        save('block-'+b.height+'.json',JSON.stringify(b,null,2),'application/json')
+      }))
+      if(shown.length!==state.blocks.length){
+        const context=el('button','Show in full ledger')
+        context.className='minor'
+        context.onclick=()=>{
+          const saved={term:$('find').value,author:proposer.value,order:$('order').value,offset}
+          restore.hidden=false
+          restore.onclick=()=>{
+            $('find').value=saved.term
+            proposer.value=saved.author
+            $('order').value=saved.order
+            restore.hidden=true
+            restore.onclick=null
+            render(saved.offset)
+            const target=$('list').children[shown.findIndex(x=>x.height===b.height)-saved.offset]?.querySelector('details')
+            if(target){target.open=true;target.querySelector('summary').focus()}
+          }
+          proposer.value=''
+          $('find').value=''
+          const index=state.blocks.findIndex(record=>record.height===b.height)
+          const position=$('order').value==='asc'?state.blocks.length-index-1:index
+          render(Math.floor(position/limit)*limit)
+          const target=$('list').children[position%limit].querySelector('details')
+          target.open=true
+          target.querySelector('summary').focus()
+          target.scrollIntoView({block:'center'})
+        }
+        details.append(context)
+      }
+    }
     function draw(){
       chainView.hidden=!shown.length
       strip.replaceChildren()
@@ -284,83 +361,17 @@ async function start(){
       firstPage.disabled=back.disabled=offset===0
       lastPage.disabled=forward.disabled=offset+limit>=shown.length
       range.textContent=(offset+1)+'–'+Math.min(offset+limit,shown.length)+' of '+shown.length
+      let previous
       renderList(shown.slice(offset,offset+limit),b=>{
         const row=card('list','Block '+b.height,b.record+'\n'+b.digest);
         const details=el('details');
-        details.append(el('summary','Signature & votes'),el('p',b.signature+'\nVotes: '+b.votes));
-        details.append(el('p','Previous digest · '+(b.previous||'First block')))
-        const compare=el('button',pinned?'Compare with #'+b.height:'Pin block #'+b.height)
-        compare.className='minor'
-        compare.disabled=pinned===b
-        compare.onclick=()=>{
-          if(!pinned){
-            pinned=b
-            comparison.hidden=false
-            comparison.replaceChildren(el('h3','Pinned block #'+b.height),el('p','Choose another block on any page.'),clear)
-            draw()
-          }else{
-            const [low,high]=[pinned,b].sort((x,y)=>x.height-y.height)
-            const gap=high.height-low.height
-            // Compare the whole inclusive span regardless of pagination or search.
-            const span=state.blocks.filter(x=>x.height>=low.height&&x.height<=high.height)
-              .sort((a,b)=>a.height-b.height)
-            const authors=new Set(span.map(x=>x.proposer).filter(Boolean))
-            const download=el('button','Export block range')
-            download.onclick=()=>save('blocks-'+low.height+'-'+high.height+'.json',
-              JSON.stringify(span,null,2),'application/json')
-            comparison.replaceChildren(el('h3','Pinned block #'+pinned.height+' vs #'+b.height),
-              el('p','Height difference · '+gap),
-              el('p','Full range · '+span.length+' blocks · '+authors.size+' known proposers'),download,
-              el('p',gap===1?(high.previous===low.digest?'Matching previous digest':'Previous digest differs'):'Non-adjacent blocks'),
-              ...[pinned,b].map(x=>el('p','#'+x.height+' · '+(x.proposer||'Unknown')+' · '+x.record)),clear)
-          }
-          comparison.focus()
-        }
-        const inspect=el('button','Explore links #'+b.height)
-        inspect.onclick=()=>explore(b)
-        details.append(compare,inspect)
-        for(const n of [b.height-1,b.height+1]){
-          if(!available.has(n))continue
-          const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
-          jump.className='minor'
-          jump.onclick=()=>{
-            proposer.value=''
-            $('find').value='#'+n
-            render()
-            $('list').querySelector('summary')?.focus()
-          }
-          details.append(jump)
-        }
-        details.append(button('Download block #'+b.height,async()=>{
-          save('block-'+b.height+'.json',JSON.stringify(b,null,2),'application/json')
-        }))
-        if(shown.length!==state.blocks.length){
-          const context=el('button','Show in full ledger')
-          context.className='minor'
-          context.onclick=()=>{
-            const saved={term:$('find').value,author:proposer.value,order:$('order').value,offset}
-            restore.hidden=false
-            restore.onclick=()=>{
-              $('find').value=saved.term
-              proposer.value=saved.author
-              $('order').value=saved.order
-              restore.hidden=true
-              restore.onclick=null
-              render(saved.offset)
-              const target=$('list').children[shown.findIndex(x=>x.height===b.height)-saved.offset]?.querySelector('details')
-              if(target){target.open=true;target.querySelector('summary').focus()}
-            }
-            proposer.value=''
-            $('find').value=''
-            const index=state.blocks.findIndex(record=>record.height===b.height)
-            const position=$('order').value==='asc'?state.blocks.length-index-1:index
-            render(Math.floor(position/limit)*limit)
-            const target=$('list').children[position%limit].querySelector('details')
-            target.open=true
-            target.querySelector('summary').focus()
-            target.scrollIntoView({block:'center'})
-          }
-          details.append(context)
+        const summary=el('summary','Signature & votes · Block #'+b.height)
+        details.append(summary)
+        // Create controls only on first expansion, including opens from the block map.
+        details.ontoggle=()=>{
+          if(!details.open)return
+          details.ontoggle=null
+          addDetailControls(details,b)
         }
         const tile=el('button','#'+b.height+' · '+(b.proposer||'Unknown'))
         tile.className='minor'
@@ -369,14 +380,14 @@ async function start(){
           details.querySelector('summary').focus()
           row.scrollIntoView({block:'center'})
         }
-        const previous=shown[offset+strip.querySelectorAll('button').length-1]
-        if(strip.childElementCount){
+        if(previous){
           const [lo,hi]=previous.height<b.height?[previous,b]:[b,previous]
           const contiguous=hi.height===lo.height+1
           const link=el('span',contiguous?(hi.previous===lo.digest?'↔':'Mismatch'):'…')
           link.setAttribute('aria-label',contiguous?(hi.previous===lo.digest?'Matching previous digest':'Digest mismatch'):'Filtered gap')
           strip.append(link)
         }
+        previous=b
         strip.append(tile)
         row.append(details);
       });
