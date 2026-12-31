@@ -57,6 +57,31 @@ function save(name, content, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
 let tip;
+// Filter loaded entries in place so the editor and its focus survive a search.
+const quickIndex=new Map()
+function indexEntry(node,id,terms,scope){
+  quickIndex.set(node,{id:'#'+id,text:terms.join(' ').toLowerCase(),scope:String(scope)})
+}
+function applySearch(){
+  const term=$('quickSearch').value.trim().toLowerCase()
+  const scope=$('quickScope').value
+  let matches=0
+  for(const [node,item] of quickIndex){
+    const found=/^#\d+$/.test(term)?item.id===term:item.text.includes(term)
+    const show=found&&(!scope||item.scope===scope)
+    node.style.display=show?'':'none'
+    if(show)matches++
+  }
+  $('quickCount').textContent=(matches||!quickIndex.size)?matches+' of '+quickIndex.size+' blocks':'No matching blocks'
+}
+$('quickSearch').oninput=applySearch
+$('quickScope').onchange=applySearch
+$('quickReset').onclick=()=>{
+  $('quickSearch').value=''
+  $('quickScope').value=''
+  applySearch()
+  $('quickSearch').focus()
+}
 const recovering=typeof draftRead==='function'
 const proposal=()=>({record:$('record').value,votes:['A','B','C'].filter(id=>$(id).checked)})
 const defaultProposal=proposal()
@@ -88,12 +113,15 @@ async function refresh(snapshot){
   tip=chain.tip;
   $('count').textContent=chain.valid?chain.count+' verified blocks':'Verification failed at '+chain.at;
   $('tip').textContent=tip?'Tip '+tip.slice(0,18)+'…':'';
+  quickIndex.clear()
   $('blocks').replaceChildren();
   for(const b of [...blocks].sort((a,b)=>b.height-a.height).slice(0,10)){
     const tile=el('button','#'+b.height+' · '+b.digest.slice(0,8));
     tile.onclick=()=>{$('height').value=b.height;$('find').click()};
+    indexEntry(tile,b.height,[b.record,b.digest],b.proposer)
     $('blocks').append(tile);
   }
+  applySearch()
   display(blocks.slice(0,10));
 }
 bind('add',async()=>{
