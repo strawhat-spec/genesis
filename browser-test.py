@@ -28,6 +28,14 @@ with sync_playwright() as pw:
  click=p.click
  def see(selector,text):
   p.locator(selector).filter(has_text=text).first.wait_for()
+ assert p.evaluate("""async()=>{
+   const initial=localStorage.getItem(storageKey)
+   for(const votes of [['A','A'],['A','B','B'],['C','D'],['A'],null]){
+     try{await api('blocks',{record:'trial',votes,tip:''});return false}
+     catch(e){if(!e.message.includes('distinct validators'))return false}
+   }
+   return initial===localStorage.getItem(storageKey)
+ }""")
  click('#scenarios summary')
  see('#scenarios','3 of 3')
  p.uncheck('#C')
