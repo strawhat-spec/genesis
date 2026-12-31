@@ -72,7 +72,7 @@ if(recovering){
   $('record').maxLength=1000
   $('record').addEventListener('input',()=>draftWrite('proposal',proposal()))
   for(const id of ['A','B','C'])$(id).addEventListener('change',()=>draftWrite('proposal',proposal()))
-  $('discardDraft').onclick=()=>{draftRemove('proposal');applyProposal(defaultProposal);tally();draftNotice('Proposal draft discarded.')}
+  $('discardDraft').onclick=()=>{if(!draftRemove('proposal'))return;applyProposal(defaultProposal);tally();draftNotice('Proposal draft discarded.')}
 }
 function display(list){
   $('results').replaceChildren();
@@ -99,7 +99,7 @@ async function refresh(snapshot){
 bind('add',async()=>{
   const submitted=proposal()
   const result=await api('blocks',{...submitted,tip});
-  if(recovering){draftRemove('proposal',submitted);draftNotice('Record appended; matching draft cleared.')}
+  if(recovering&&draftRemove('proposal',submitted)){draftNotice('Record appended; matching draft cleared.')}
   await refresh(result?.chain&&Array.isArray(result.blocks)?result:null);
   return 'Signed and appended';
 });
