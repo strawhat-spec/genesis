@@ -79,13 +79,17 @@ function decodeHex(s){
  return Uint8Array.from(s.match(/../g),n=>parseInt(n,16))
 }
 function payload(b){return encode([b.height,b.previous,b.proposer,b.record,b.votes,b.public])}
+function validVotes(votes){
+ return Array.isArray(votes)&&votes.length>=2&&votes.length<=3&&
+   new Set(votes).size===votes.length&&votes.every(id=>['A','B','C'].includes(id))
+}
 async function checkBlocks(blocks){
  let tip=''
  for(const [height,b] of blocks.entries()){
    try{
      const key=await crypto.subtle.importKey('raw',decodeHex(b.public),'Ed25519',false,['verify'])
      const votes=JSON.parse(b.votes)
-     requireInput(Array.isArray(votes)&&votes.every(id=>['A','B','C'].includes(id))&&new Set(votes).size>=2,'Votes missing')
+     requireInput(validVotes(votes),'Votes missing')
      requireInput(b.height===height&&b.previous===tip&&b.proposer==='ABC'[height%3]&&
        b.digest===hex(await crypto.subtle.digest('SHA-256',payload(b)))&&
        await crypto.subtle.verify('Ed25519',key,decodeHex(b.signature),payload(b)),'Invalid record')
@@ -102,7 +106,8 @@ async function processRequest({blocks},route,data){
  if(route==='recent')return {chain,blocks:blocks.slice(-10).reverse()}
  if(route==='state')return {chain,blocks:[...blocks].reverse()}
  requireInput(chain.valid&&chain.tip===data.tip,'Refresh and verify the ledger first.')
- requireInput(data.votes.length>=2,'Choose at least two validators.')
+ requireInput(route==='blocks','Unknown ledger action.')
+ requireInput(validVotes(data.votes),'Choose at least two distinct validators from A, B and C.')
  requireInput(data.record.trim()&&data.record.length<=1000&&blocks.length<1000,'Use 1–1000 characters. Limit 1000 blocks.')
  let pair
  try{pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}
