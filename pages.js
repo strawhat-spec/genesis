@@ -124,6 +124,43 @@ async function start(){
     const breakdown=el('details'),authorsPanel=el('div')
     breakdown.append(el('summary','Proposer activity'),authorsPanel)
     $('list').before(breakdown)
+    const stats=el('details'),totals=el('div'),exportStats=el('button','Download activity JSON')
+    stats.id='ledgerStats'
+    stats.append(el('summary','Records and validator participation'),totals,exportStats)
+    breakdown.after(stats)
+    function analyzeRecords(blocks){
+      const records=new Set(),votes={A:0,B:0,C:0}
+      let unanimous=0,unknown=0
+      for(const b of blocks){
+        records.add(b.record)
+        let ids
+        try{ids=JSON.parse(b.votes)}catch{}
+        if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
+          !ids.every(id=>typeof id==='string'&&Object.hasOwn(votes,id))){
+          unknown++
+          continue
+        }
+        for(const id of ids)votes[id]++
+        if(ids.length===3)unanimous++
+      }
+      const total=blocks.length,known=total-unknown
+      totals.replaceChildren(el('p',total+' matching blocks · '+records.size+' distinct records · '+(total-records.size)+' repeated entries'))
+      totals.append(el('p',unanimous+' unanimous · '+(known-unanimous)+' two votes · '+unknown+' unavailable'))
+      for(const [id,n] of Object.entries(votes)){
+        const label='Validator '+id+' · '+n+' of '+known
+        const bar=el('progress')
+        bar.max=known||1
+        bar.value=n
+        bar.setAttribute('aria-label',label)
+        totals.append(el('small',label),el('br'),bar,el('br'))
+      }
+      exportStats.disabled=!total
+      exportStats.onclick=()=>save('ledger-activity.json',JSON.stringify({
+        query:$('find').value,proposer:proposer.value||null,blocks:total,
+        distinctRecords:records.size,repeatedEntries:total-records.size,
+        unanimous,twoVotes:known-unanimous,unknown,votes
+      },null,2),'application/json')
+    }
     let shown,offset=0
     const limit=50,controls=el('div'),range=el('span')
     const back=el('button','Previous page')
@@ -196,6 +233,7 @@ async function start(){
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
       if($('order').value==='asc')shown.reverse()
+      analyzeRecords(shown)
       density()
       $('save').disabled=!shown.length
       // Report the full filtered selection, including off-screen pages.
