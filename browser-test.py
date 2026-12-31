@@ -28,6 +28,17 @@ with sync_playwright() as pw:
  click=p.click
  def see(selector,text):
   p.locator(selector).filter(has_text=text).first.wait_for()
+ click('#scenarios summary')
+ see('#scenarios','3 of 3')
+ p.uncheck('#C')
+ see('#scenarios','1 of 3')
+ see('#scenarios','C offline · Quorum')
+ see('#scenarios','A offline · Blocked')
+ p.uncheck('#B')
+ see('#scenarios','0 of 3')
+ assert p.locator('#blocks button').count()==0
+ p.check('#B');p.check('#C')
+ click('#scenarios summary')
  click('#B');click('#C');click('#add')
  see('#status','Choose at least two')
  click('#B');click('#add')
