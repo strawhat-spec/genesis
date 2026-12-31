@@ -88,6 +88,18 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ click('#density summary')
+ see('#density','101 of 101 blocks')
+ assert p.locator('#density button').count()<=24
+ p.fill('#find','#98-100')
+ see('#density','3 of 101 blocks')
+ assert p.locator('#density button:enabled').count()==2
+ p.locator('#density button:enabled').last.click()
+ see('#neighborhood','Chain neighbors of #100')
+ click('button:text("Close chain view")')
+ assert p.input_value('#find')=='#98-100'
+ p.fill('#find','')
+ click('#density summary')
  click('summary:text("Block map")')
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
@@ -242,3 +254,4 @@ with sync_playwright() as pw:
  with p.expect_navigation():click('#eraseLocal')
  b.close()
  print('PASS',name)
+
