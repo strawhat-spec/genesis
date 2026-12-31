@@ -34,6 +34,12 @@
 <small>Recent blocks / newest first</small>
 <small id="tip">
 </small></div>
+<input type="search" id="quickSearch" autocomplete="off" aria-label="Search ten recent blocks" placeholder="Record, digest or #height">
+<div class="row">
+<select id="quickScope" aria-label="Block proposer"><option value="">All proposers</option><option value="A">Proposer A</option><option value="B">Proposer B</option><option value="C">Proposer C</option></select>
+<button type="button" class="minor" id="quickReset">Reset</button>
+<small role="status" id="quickCount"></small>
+</div>
 <div id="blocks" class="empty" data-help="Sign your first record to start a local chain."></div>
 </div>
 <div class="bar">

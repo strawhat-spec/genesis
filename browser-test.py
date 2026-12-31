@@ -34,6 +34,16 @@ with sync_playwright() as pw:
  see('#count','1 verified')
  click('#add')
  see('#count','2 verified')
+ p.fill('#quickSearch','#0')
+ p.select_option('#quickScope','B')
+ see('#quickCount','No matching blocks')
+ p.select_option('#quickScope','A')
+ assert p.locator('#blocks button:visible').count()==1
+ click('#blocks button:visible')
+ see('#results','Block 0')
+ click('#quickReset')
+ assert p.locator('#blocks button:visible').count()==2
+ assert '2 verified' in p.inner_text('#count')
  p.goto(url+'/verify')
  click('#check');see('#verdict','2 verified')
  see('#detail','2 of 2 verified')
