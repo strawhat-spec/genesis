@@ -28,6 +28,25 @@ with sync_playwright() as pw:
  click=p.click
  def see(selector,text):
   p.locator(selector).filter(has_text=text).first.wait_for()
+ assert p.evaluate("""async()=>{
+   const initial=localStorage.getItem(storageKey)
+   for(const votes of [['A','A'],['A','B','B'],['C','D'],['A'],null]){
+     try{await api('blocks',{record:'trial',votes,tip:''});return false}
+     catch(e){if(!e.message.includes('distinct validators'))return false}
+   }
+   return initial===localStorage.getItem(storageKey)
+ }""")
+ click('#scenarios summary')
+ see('#scenarios','3 of 3')
+ p.uncheck('#C')
+ see('#scenarios','1 of 3')
+ see('#scenarios','C offline · Quorum')
+ see('#scenarios','A offline · Blocked')
+ p.uncheck('#B')
+ see('#scenarios','0 of 3')
+ assert p.locator('#blocks button').count()==0
+ p.check('#B');p.check('#C')
+ click('#scenarios summary')
  click('#B');click('#C');click('#add')
  see('#status','Choose at least two')
  click('#B');click('#add')
@@ -88,6 +107,29 @@ with sync_playwright() as pw:
  p.reload()
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
+ click('#density summary')
+ see('#density','101 of 101 blocks')
+ assert p.locator('#density button').count()<=24
+ p.fill('#find','#98-100')
+ click('#ledgerStats summary')
+ see('#ledgerStats','3 matching blocks')
+ with p.expect_download() as stats: click('#ledgerStats button')
+ metrics=json.loads(stats.value.path().read_text())
+ assert metrics['blocks']==3 and metrics['query']=='#98-100'
+ assert metrics['twoVotes']+metrics['unanimous']==3
+ assert sum(metrics['votes'].values())==6+metrics['unanimous']
+ p.fill('#find','#500')
+ assert p.is_disabled('#ledgerStats button')
+ p.fill('#find','#98-100')
+ click('#ledgerStats summary')
+ see('#density','3 of 101 blocks')
+ assert p.locator('#density button:enabled').count()==2
+ p.locator('#density button:enabled').last.click()
+ see('#neighborhood','Chain neighbors of #100')
+ click('button:text("Close chain view")')
+ assert p.input_value('#find')=='#98-100'
+ p.fill('#find','')
+ click('#density summary')
  click('summary:text("Block map")')
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
@@ -242,3 +284,4 @@ with sync_playwright() as pw:
  with p.expect_navigation():click('#eraseLocal')
  b.close()
  print('PASS',name)
+

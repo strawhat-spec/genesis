@@ -84,6 +84,7 @@ async function start(){
       const close=el('button','Close chain view')
       close.onclick=()=>{
         neighborhood.hidden=true
+        neighborhood.replaceChildren()
         $('find').focus()
       }
       neighborhood.replaceChildren(heading,el('p','Full ledger · Arrows follow stored previous digests. This view does not change your filter.'),nodes,el('p',block.record),close)
@@ -123,6 +124,43 @@ async function start(){
     const breakdown=el('details'),authorsPanel=el('div')
     breakdown.append(el('summary','Proposer activity'),authorsPanel)
     $('list').before(breakdown)
+    const stats=el('details'),totals=el('div'),exportStats=el('button','Download activity JSON')
+    stats.id='ledgerStats'
+    stats.append(el('summary','Records and validator participation'),totals,exportStats)
+    breakdown.after(stats)
+    function analyzeRecords(blocks){
+      const records=new Set(),votes={A:0,B:0,C:0}
+      let unanimous=0,unknown=0
+      for(const b of blocks){
+        records.add(b.record)
+        let ids
+        try{ids=JSON.parse(b.votes)}catch{}
+        if(!Array.isArray(ids)||ids.length<2||new Set(ids).size!==ids.length||
+          !ids.every(id=>typeof id==='string'&&Object.hasOwn(votes,id))){
+          unknown++
+          continue
+        }
+        for(const id of ids)votes[id]++
+        if(ids.length===3)unanimous++
+      }
+      const total=blocks.length,known=total-unknown
+      totals.replaceChildren(el('p',total+' matching blocks · '+records.size+' distinct records · '+(total-records.size)+' repeated entries'))
+      totals.append(el('p',unanimous+' unanimous · '+(known-unanimous)+' two votes · '+unknown+' unavailable'))
+      for(const [id,n] of Object.entries(votes)){
+        const label='Validator '+id+' · '+n+' of '+known
+        const bar=el('progress')
+        bar.max=known||1
+        bar.value=n
+        bar.setAttribute('aria-label',label)
+        totals.append(el('small',label),el('br'),bar,el('br'))
+      }
+      exportStats.disabled=!total
+      exportStats.onclick=()=>save('ledger-activity.json',JSON.stringify({
+        query:$('find').value,proposer:proposer.value||null,blocks:total,
+        distinctRecords:records.size,repeatedEntries:total-records.size,
+        unanimous,twoVotes:known-unanimous,unknown,votes
+      },null,2),'application/json')
+    }
     let shown,offset=0
     const limit=50,controls=el('div'),range=el('span')
     const back=el('button','Previous page')
@@ -159,6 +197,33 @@ async function start(){
     page.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();jump.click()}}
     controls.append(firstPage,back,range,forward,lastPage,page,jump,savePage)
     $('list').before(controls)
+    const overview=el('details'),histogram=el('div'),caption=el('p')
+    overview.id='density'
+    overview.append(el('summary','Ledger overview'),caption,histogram)
+    histogram.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:6px'
+    $('list').before(overview)
+    function density(){
+      histogram.replaceChildren()
+      if(!shown.length){caption.textContent='No blocks match these filters.';return}
+      const heights=[...byHeight.keys()]
+      const min=heights.reduce((a,b)=>Math.min(a,b))
+      const max=heights.reduce((a,b)=>Math.max(a,b))
+      const step=Math.ceil((max-min+1)/24)
+      const bins=Array.from({length:Math.ceil((max-min+1)/step)},()=>[])
+      for(const block of shown)bins[Math.floor((block.height-min)/step)].push(block)
+      caption.textContent=shown.length+' of '+heights.length+' blocks · Choose a range to explore its first match in the current sort order.'
+      bins.forEach((matches,i)=>{
+        const lo=min+i*step,hi=Math.min(max,lo+step-1)
+        const label='#'+lo+(hi===lo?'':'–'+hi)
+        const pick=el('button',label+' · '+matches.length)
+        pick.className='minor'
+        pick.disabled=!matches.length
+        pick.title=matches.length?'Explore #'+matches[0].height:'No matches'
+        pick.style.backgroundImage='linear-gradient(to right,rgba(60,160,150,.28) '+100*matches.length/(hi-lo+1)+'%,transparent 0)'
+        pick.onclick=()=>explore(matches[0])
+        histogram.append(pick)
+      })
+    }
     function render(start=0){
       offset=start
       const term=$('find').value.trim().toLowerCase()
@@ -168,6 +233,8 @@ async function start(){
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
       if($('order').value==='asc')shown.reverse()
+      analyzeRecords(shown)
+      density()
       $('save').disabled=!shown.length
       // Report the full filtered selection, including off-screen pages.
       let low=Infinity,high=-Infinity
