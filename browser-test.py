@@ -92,6 +92,17 @@ with sync_playwright() as pw:
  see('#density','101 of 101 blocks')
  assert p.locator('#density button').count()<=24
  p.fill('#find','#98-100')
+ click('#ledgerStats summary')
+ see('#ledgerStats','3 matching blocks')
+ with p.expect_download() as stats: click('#ledgerStats button')
+ metrics=json.loads(stats.value.path().read_text())
+ assert metrics['blocks']==3 and metrics['query']=='#98-100'
+ assert metrics['twoVotes']+metrics['unanimous']==3
+ assert sum(metrics['votes'].values())==6+metrics['unanimous']
+ p.fill('#find','#500')
+ assert p.is_disabled('#ledgerStats button')
+ p.fill('#find','#98-100')
+ click('#ledgerStats summary')
  see('#density','3 of 101 blocks')
  assert p.locator('#density button:enabled').count()==2
  p.locator('#density button:enabled').last.click()
