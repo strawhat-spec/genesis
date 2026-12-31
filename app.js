@@ -57,6 +57,23 @@ function save(name, content, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
 let tip;
+const recovering=typeof draftRead==='function'
+const proposal=()=>({record:$('record').value,votes:['A','B','C'].filter(id=>$(id).checked)})
+const defaultProposal=proposal()
+function applyProposal(d){
+  $('record').value=d.record
+  for(const id of ['A','B','C'])$(id).checked=d.votes.includes(id)
+}
+if(recovering){
+  const d=draftRead('proposal')
+  if(d&&typeof d.record==='string'&&d.record.length<=1000&&Array.isArray(d.votes)&&d.votes.every(x=>['A','B','C'].includes(x))){
+    applyProposal(d);draftNotice('Unsubmitted record restored.')
+  }
+  $('record').maxLength=1000
+  $('record').addEventListener('input',()=>draftWrite('proposal',proposal()))
+  for(const id of ['A','B','C'])$(id).addEventListener('change',()=>draftWrite('proposal',proposal()))
+  $('discardDraft').onclick=()=>{draftRemove('proposal');applyProposal(defaultProposal);tally();draftNotice('Proposal draft discarded.')}
+}
 function display(list){
   $('results').replaceChildren();
   for(const b of list){
@@ -80,8 +97,9 @@ async function refresh(snapshot){
   display(blocks.slice(0,10));
 }
 bind('add',async()=>{
-  const votes=['A','B','C'].filter(id=>$(id).checked);
-  const result=await api('blocks',{record:$('record').value,votes,tip});
+  const submitted=proposal()
+  const result=await api('blocks',{...submitted,tip});
+  if(recovering){draftRemove('proposal',submitted);draftNotice('Record appended; matching draft cleared.')}
   await refresh(result?.chain&&Array.isArray(result.blocks)?result:null);
   return 'Signed and appended';
 });

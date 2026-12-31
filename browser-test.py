@@ -174,6 +174,31 @@ with sync_playwright() as pw:
    p.wait_for_function("document.querySelector('#count').textContent.length>0")
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(path,width)
  assert not errors,errors
+ # A proposal is recovered without signing or appending it automatically.
+ r=b.new_page()
+ r.goto(url)
+ r.fill('#record','Unsubmitted candidate')
+ r.uncheck('#B');r.uncheck('#C')
+ r.reload()
+ assert r.input_value('#record')=='Unsubmitted candidate'
+ assert r.is_checked('#A') and not r.is_checked('#B') and not r.is_checked('#C')
+ r.locator('#count').filter(has_text='0 verified blocks').wait_for()
+ r.click('#add')
+ r.locator('#status').filter(has_text='Choose at least two').wait_for()
+ r.reload()
+ assert r.input_value('#record')=='Unsubmitted candidate'
+ r.check('#B')
+ r.click('#add')
+ r.locator('#count').filter(has_text='1 verified block').wait_for()
+ assert r.evaluate("draftRead('proposal')===null")
+ r.reload()
+ assert r.input_value('#record')=='Document review completed'
+ assert r.is_checked('#A') and r.is_checked('#B') and r.is_checked('#C')
+ r.fill('#record','discard this')
+ r.click('#discardDraft')
+ assert r.input_value('#record')=='Document review completed'
+ assert r.evaluate("draftRead('proposal')===null")
+ r.close()
  q=b.new_page()
  q.goto(url)
  assert q.evaluate("!localStorage.getItem(storageKey)||localStorage.getItem(storageKey)!=="+repr(p.evaluate("localStorage.getItem(storageKey)")))
