@@ -84,6 +84,7 @@ async function start(){
       const close=el('button','Close chain view')
       close.onclick=()=>{
         neighborhood.hidden=true
+        neighborhood.replaceChildren()
         $('find').focus()
       }
       neighborhood.replaceChildren(heading,el('p','Full ledger · Arrows follow stored previous digests. This view does not change your filter.'),nodes,el('p',block.record),close)
@@ -159,6 +160,33 @@ async function start(){
     page.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();jump.click()}}
     controls.append(firstPage,back,range,forward,lastPage,page,jump,savePage)
     $('list').before(controls)
+    const overview=el('details'),histogram=el('div'),caption=el('p')
+    overview.id='density'
+    overview.append(el('summary','Ledger overview'),caption,histogram)
+    histogram.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:6px'
+    $('list').before(overview)
+    function density(){
+      histogram.replaceChildren()
+      if(!shown.length){caption.textContent='No blocks match these filters.';return}
+      const heights=[...byHeight.keys()]
+      const min=heights.reduce((a,b)=>Math.min(a,b))
+      const max=heights.reduce((a,b)=>Math.max(a,b))
+      const step=Math.ceil((max-min+1)/24)
+      const bins=Array.from({length:Math.ceil((max-min+1)/step)},()=>[])
+      for(const block of shown)bins[Math.floor((block.height-min)/step)].push(block)
+      caption.textContent=shown.length+' of '+heights.length+' blocks · Choose a range to explore its first match in the current sort order.'
+      bins.forEach((matches,i)=>{
+        const lo=min+i*step,hi=Math.min(max,lo+step-1)
+        const label='#'+lo+(hi===lo?'':'–'+hi)
+        const pick=el('button',label+' · '+matches.length)
+        pick.className='minor'
+        pick.disabled=!matches.length
+        pick.title=matches.length?'Explore #'+matches[0].height:'No matches'
+        pick.style.backgroundImage='linear-gradient(to right,rgba(60,160,150,.28) '+100*matches.length/(hi-lo+1)+'%,transparent 0)'
+        pick.onclick=()=>explore(matches[0])
+        histogram.append(pick)
+      })
+    }
     function render(start=0){
       offset=start
       const term=$('find').value.trim().toLowerCase()
@@ -168,6 +196,7 @@ async function start(){
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
         [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
       if($('order').value==='asc')shown.reverse()
+      density()
       $('save').disabled=!shown.length
       // Report the full filtered selection, including off-screen pages.
       let low=Infinity,high=-Infinity
