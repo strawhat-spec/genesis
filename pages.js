@@ -116,7 +116,6 @@ async function start(){
     for(const id of [...new Set(state.blocks.map(b=>b.proposer).filter(Boolean))].sort()){
       option(proposer,'Proposer '+id,id)
     }
-    proposer.onchange=()=>render()
     const restore=el('button','Return to filtered ledger')
     restore.hidden=true
     restore.className='minor'
@@ -276,7 +275,7 @@ async function start(){
         const pick=el('button',(active?'Clear proposer ':'Filter proposer ')+id+' · '+n+' of '+shown.length)
         const bar=el('progress')
         bar.max=shown.length;bar.value=n;bar.setAttribute('aria-label','Share for '+id)
-        pick.onclick=()=>{proposer.value=active?'':String(id);render();proposer.focus()}
+        pick.onclick=()=>{proposer.value=active?'':String(id);changeSelection();proposer.focus()}
         authorsPanel.append(pick,bar,el('br'))
       }
       const span=shown.length?' · Heights #'+low+'–#'+high+' · Distinct proposers: '+authors.size:''
@@ -299,6 +298,22 @@ async function start(){
       comparison.replaceChildren()
       draw()
       $('list').querySelector('summary')?.focus()
+    }
+    // Keep the starting page across a chain of adjacent-block jumps.
+    function rememberLedger(b){
+      if(!restore.hidden)return
+      const saved={term:$('find').value,author:proposer.value,order:$('order').value,offset}
+      restore.hidden=false
+      restore.onclick=()=>{
+        $('find').value=saved.term
+        proposer.value=saved.author
+        $('order').value=saved.order
+        restore.hidden=true
+        restore.onclick=null
+        render(saved.offset)
+        const target=$('list').children[shown.findIndex(x=>x.height===b.height)-saved.offset]?.querySelector('details')
+        if(target){target.open=true;target.querySelector('summary').focus()}
+      }
     }
     function addDetailControls(details,b){
       details.append(el('p',b.signature+'\nVotes: '+b.votes));
@@ -338,6 +353,7 @@ async function start(){
         const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
         jump.className='minor'
         jump.onclick=()=>{
+          rememberLedger(b)
           proposer.value=''
           $('find').value='#'+n
           render()
@@ -352,18 +368,7 @@ async function start(){
         const context=el('button','Show in full ledger')
         context.className='minor'
         context.onclick=()=>{
-          const saved={term:$('find').value,author:proposer.value,order:$('order').value,offset}
-          restore.hidden=false
-          restore.onclick=()=>{
-            $('find').value=saved.term
-            proposer.value=saved.author
-            $('order').value=saved.order
-            restore.hidden=true
-            restore.onclick=null
-            render(saved.offset)
-            const target=$('list').children[shown.findIndex(x=>x.height===b.height)-saved.offset]?.querySelector('details')
-            if(target){target.open=true;target.querySelector('summary').focus()}
-          }
+          rememberLedger(b)
           proposer.value=''
           $('find').value=''
           const index=state.blocks.findIndex(record=>record.height===b.height)
@@ -417,7 +422,13 @@ async function start(){
         row.append(details);
       });
     }
-    render();$('find').oninput=$('order').onchange=()=>render();
+    function changeSelection(){
+      restore.hidden=true
+      restore.onclick=null
+      render()
+    }
+    render()
+    $('find').oninput=$('order').onchange=proposer.onchange=changeSelection
     $('save').onclick=()=>save('ledger.json',JSON.stringify(shown,null,2),'application/json');
   }else{
     let snapshot;
