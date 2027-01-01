@@ -69,7 +69,7 @@ function renderList(items,draw){
 }
 // Watch before the initial read so a second tab cannot race startup.
 let refreshing=false,refreshView
-if(route==='ledger'&&typeof storageKey!=='undefined'){
+if(typeof storageKey!=='undefined'){
   function invalidate(){
     refreshing=true
     if(refreshView)refreshView()
@@ -101,10 +101,9 @@ function watchSnapshot(read,apply){
   if(refreshing)refreshView()
 }
 async function start(){
-  let state=await api();
-
-  $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
+    let state=await api()
+    $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed'
     const byHeight=new Map()
     const neighborhood=el('section')
     neighborhood.id='neighborhood'
@@ -507,21 +506,31 @@ async function start(){
       $('detail').append(el('p',snapshot.scope+' · '+verified+' of '+chain.count+' verified'))
       $('count').textContent=snapshot.checked;
     };
-    show(state.chain);
-    bind('check',async()=>{
-      $('save').disabled=true;
-      $('verdict').textContent='Checking stored records…';
-      $('detail').textContent='';
-      $('count').textContent='';
+    // Use one queue for startup, manual checks and changes from other tabs.
+    // The verification endpoint returns the verdict without copying the block list.
+    async function readReport(){
+      $('check').disabled=true
+      $('save').disabled=true
+      $('verdict').textContent='Checking stored records…'
+      $('detail').textContent=''
+      $('count').textContent=''
       try{
-        show(await api('verify',{}));
-        $('save').disabled=false;
+        return await api('verify',{})
       }catch(error){
-        $('verdict').textContent='Verification unavailable';
-        $('detail').textContent='Retry the check before downloading a report.';
-        throw error;
+        $('check').disabled=false
+        $('verdict').textContent='Verification unavailable'
+        $('detail').textContent='Retry the check before downloading a report.'
+        throw error
       }
-    });
+    }
+    refreshing=true
+    watchSnapshot(readReport,chain=>{
+      show(chain)
+      $('check').disabled=false
+      $('save').disabled=false
+      feedback('Updated')
+    })
+    $('check').onclick=()=>{refreshing=true;refreshView()}
     $('save').onclick=()=>save('verification.json',JSON.stringify(snapshot,null,2),'application/json');
   }
 
