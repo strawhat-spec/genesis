@@ -111,6 +111,22 @@ with sync_playwright() as pw:
  # A collapsed panel should not build a histogram or compute vote totals.
  assert p.locator('#density button').count()==0
  assert p.locator('#ledgerStats progress').count()==0
+ # Pasted height ranges from the status line must round-trip across pages.
+ import json
+ displayed=p.inner_text('#status').split('Heights ')[1].split(' ·')[0]
+ assert displayed=='#0–#100'
+ p.fill('#find',displayed)
+ assert p.locator('#list article').count()==50,p.inner_text('#status')
+ click('button:text("Last page")')
+ with p.expect_download() as last: click('button:text("Save current page")')
+ assert [b['height'] for b in json.loads(last.value.path().read_text())]==[0]
+ with p.expect_download() as selected: click('#save')
+ assert [b['height'] for b in json.loads(selected.value.path().read_text())]==list(range(100,-1,-1))
+ p.fill('#find','#100–#0')
+ see('#status','Start with the smaller height.')
+ p.fill('#find','#98–')
+ assert p.locator('#list article').count()==3
+ p.fill('#find','')
  summary=p.get_by_text('Signature & votes · Block #100',exact=True)
  summary.focus()
  summary.press('Enter')
