@@ -22,7 +22,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'))
  # Restore only committed data, never an existing workspace or another tab's draft.
  import hashlib,json,copy
- source=b.new_page()
+ source=b.new_context().new_page()
  source.goto(url)
  source.evaluate("()=>api('blocks',{record:'Backup test',votes:['A','B'],tip:''})")
  source.fill('#record','draft excluded')
@@ -37,7 +37,25 @@ with sync_playwright() as pw:
  upload(source,data,'already contains')
  assert source.is_disabled('#restoreBackup')
  assert source.evaluate('JSON.parse(localStorage.getItem(storageKey))')==original
- source.close()
+ # A clear in a second tab during validation must cancel the download.
+ peer=source.context.new_page()
+ peer.goto(url)
+ downloads=[]
+ source.on('download',lambda d:downloads.append(d))
+ source.evaluate("""()=>{
+   const validate=validateBackup
+   validateBackup=async db=>{
+     await new Promise(resolve=>{window.resumeValidation=resolve;document.body.dataset.checking="yes"})
+     return validate(db)
+   }
+ }""")
+ source.click('#saveBackup')
+ source.locator("body[data-checking=yes]").wait_for(timeout=4000)
+ peer.evaluate('localStorage.removeItem(storageKey)')
+ source.evaluate('resumeValidation()')
+ source.locator('#backupStatus').filter(has_text='Workspace changed').wait_for(timeout=3500)
+ assert not downloads
+ source.context.close()
  fresh=b.new_context(viewport={'width':360,'height':820})
  dest=fresh.new_page()
  dest.goto(url)
@@ -152,14 +170,33 @@ with sync_playwright() as pw:
  result=p.evaluate('''async()=>{const blocks=[]
  for(let i=0;i<1000;i++){
    const pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])
-   const b={height:i,previous:blocks.at(-1)?.digest||'',proposer:'ABC'[i%3],record:'Sample',votes:'["A","B"]',public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
+   const b={height:i,previous:blocks.at(-1)?.digest||'',proposer:'ABC'[i%3],record:i<101?'Sample':'測'.repeat(1000),votes:'["A","B"]',public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
    b.signature=hex(await crypto.subtle.sign('Ed25519',pair.privateKey,payload(b)))
    b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
    blocks.push(b)
  }
- localStorage.setItem(storageKey,JSON.stringify({blocks:blocks.slice(0,101)}))
+ localStorage.setItem(storageKey,JSON.stringify({blocks}))
  const verified=await checkBlocks(blocks);return verified.valid?verified.count:0}''')
  assert result==1000
+ # Exercise a full-size Unicode backup and verify the final record after restore.
+ p.click('#workspaceBackup summary')
+ with p.expect_download(timeout=60000) as large:p.click('#saveBackup')
+ archive=large.value.path()
+ assert 2000000<archive.stat().st_size<=6000000,archive.stat().st_size
+ restored=b.new_page(viewport={'width':360,'height':820})
+ restored.goto(url)
+ restored.click('#workspaceBackup summary')
+ restored.set_input_files('#backupFile',archive)
+ restored.locator('#backupStatus').filter(has_text='Ready to restore').wait_for(timeout=60000)
+ with restored.expect_navigation():restored.click('#restoreBackup')
+ assert restored.evaluate('localStorage.getItem(storageKey)')==p.evaluate('localStorage.getItem(storageKey)')
+ assert restored.evaluate('''async()=>{const {chain,blocks}=await api('recent')
+   return chain.valid&&chain.count===1000&&blocks[0].height===999
+ }''')
+ restored.close()
+ p.click('#workspaceBackup summary')
+ p.evaluate('''()=>{const {blocks}=JSON.parse(localStorage.getItem(storageKey))
+ localStorage.setItem(storageKey,JSON.stringify({blocks:blocks.slice(0,101)}))}''')
  # A mobile read-only view must follow updates and erasure from another tab.
  import json
  tabs=b.new_context(viewport={'width':360,'height':820})

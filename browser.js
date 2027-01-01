@@ -196,13 +196,21 @@ function setupBackup(){
     requireInput(raw,'No committed data to export.')
     const workspace=JSON.parse(raw)
     const summary=await validateBackup(workspace)
-    const data=JSON.stringify({format,workspace,checksum:await checksum(JSON.stringify(workspace))})
-    const link=document.createElement('a')
-    link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}))
-    link.download=storageKey.split('.')[0]+'-backup.json'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(link.href),2000)
-    status.textContent='Backup prepared · '+summary
+    const canonical=JSON.stringify(workspace)
+    requireInput(canonical.length<1800000,'Workspace is too large to restore.')
+    const digest=await checksum(canonical)
+    // Avoid serializing the full workspace twice. Recheck after asynchronous work.
+    const blob=new Blob(['{"format":',JSON.stringify(format),',"workspace":',canonical,
+      ',"checksum":',JSON.stringify(digest),'}'],{type:'application/json'})
+    await navigator.locks.request(storageKey,()=>{
+      requireInput(localStorage.getItem(storageKey)===raw,'Workspace changed. Start a new backup.')
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(blob)
+      link.download=storageKey.split('.')[0]+'-backup.json'
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+      status.textContent='Backup prepared · '+summary
+    })
   })
   file.onchange=()=>run(async()=>{
     candidate=null
