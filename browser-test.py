@@ -98,6 +98,33 @@ with sync_playwright() as pw:
  localStorage.setItem(storageKey,JSON.stringify({blocks:blocks.slice(0,101)}))
  const verified=await checkBlocks(blocks);return verified.valid?verified.count:0}''')
  assert result==1000
+ # A mobile read-only view must follow updates and erasure from another tab.
+ import json
+ tabs=b.new_context(viewport={'width':360,'height':820})
+ writer=tabs.new_page()
+ writer.goto(url)
+ reader=tabs.new_page()
+ reader.set_default_timeout(5500)
+ writer.evaluate('(data)=>localStorage.setItem(storageKey,data)',p.evaluate("localStorage.getItem(storageKey)"))
+ reader.goto(url+'/ledger')
+ reader.locator('#count').filter(has_text='101 verified').wait_for()
+ reader.fill('#find','#1-')
+ reader.select_option('#order','asc')
+ reader.click('button:text-is("Last page")')
+ writer.evaluate('''()=>{const db=JSON.parse(localStorage.getItem(storageKey))
+ db.blocks.length=62
+ localStorage.setItem(storageKey,JSON.stringify(db))}''')
+ reader.locator('#count').filter(has_text='62 verified').wait_for()
+ assert reader.input_value('#find')=='#1-' and reader.input_value('#order')=='asc'
+ assert reader.locator('#list article').count()==11
+ assert reader.locator('[aria-label="Matching previous digest"]').count()==0
+ with reader.expect_download() as refreshed: reader.click('#save')
+ assert [row['height'] for row in json.loads(refreshed.value.path().read_text())]==list(range(1,62))
+ assert reader.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ writer.evaluate('localStorage.clear()')
+ reader.wait_for_function("document.querySelector('#save').disabled")
+ assert reader.locator('#list article').count()==0
+ tabs.close()
  recent=p.evaluate("""async()=>{
    const {chain,blocks}=await api('recent')
    return [chain.valid,chain.count,blocks.map(b=>b.height)]
