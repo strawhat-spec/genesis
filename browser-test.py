@@ -184,7 +184,7 @@ with sync_playwright() as pw:
  report_tab.locator('#verdict').filter(has_text='No records yet').wait_for()
  with report_tab.expect_download() as empty: report_tab.click('#save')
  assert json.loads(empty.value.path().read_text())['verified']==0
- reader.wait_for_function("document.querySelector('#save').disabled")
+ reader.locator('#save:disabled').wait_for(state='attached')
  assert reader.locator('#list article').count()==0
  writer.evaluate('(data)=>localStorage.setItem(storageKey,data)',p.evaluate("localStorage.getItem(storageKey)"))
  assert writer.evaluate('''async()=>{
@@ -379,13 +379,31 @@ with sync_playwright() as pw:
   p.set_viewport_size({'width':width,'height':820})
   for path in ['']+routes.split():
    p.goto(url+'/'+path)
-   p.wait_for_function("document.querySelector('#count').textContent.length>0")
+   p.locator('#count:not(:empty)').wait_for(state='attached')
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),(path,width)
  assert not errors,errors
  # A proposal is recovered without signing or appending it automatically.
  r=b.new_page()
  r.goto(url)
+ r.fill('#record','Old candidate')
+ r.evaluate("""()=>{
+   const save=Storage.prototype.setItem
+   window.resumeWrites=()=>{Storage.prototype.setItem=save}
+   Storage.prototype.setItem=function(key,value){
+     if(key.startsWith(draftPrefix))throw new DOMException('Full','QuotaExceededError')
+     return save.call(this,key,value)
+   }
+ }""")
  r.fill('#record','Unsubmitted candidate')
+ r.uncheck('#C')
+ assert r.is_visible('#retryDraft')
+ r.click('#retryDraft')
+ assert r.is_visible('#retryDraft')
+ r.evaluate('resumeWrites()')
+ r.click('#retryDraft')
+ assert r.is_hidden('#retryDraft')
+ r.reload()
+ assert r.input_value('#record')=='Unsubmitted candidate' and not r.is_checked('#C')
  r.uncheck('#B');r.uncheck('#C')
  r.reload()
  assert r.input_value('#record')=='Unsubmitted candidate'
