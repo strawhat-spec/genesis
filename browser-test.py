@@ -20,6 +20,61 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url='http://127.0.0.1:'+str(server.server_port)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'))
+ # Restore only committed data, never an existing workspace or another tab's draft.
+ import hashlib,json,copy
+ source=b.new_page()
+ source.goto(url)
+ source.evaluate("()=>api('blocks',{record:'Backup test',votes:['A','B'],tip:''})")
+ source.fill('#record','draft excluded')
+ original=source.evaluate('JSON.parse(localStorage.getItem(storageKey))')
+ source.click('#workspaceBackup summary')
+ with source.expect_download() as saved:source.click('#saveBackup')
+ data=json.loads(saved.value.path().read_text())
+ assert data['workspace']==original and 'draft excluded' not in json.dumps(data)
+ def upload(target,body,expected):
+  target.set_input_files('#backupFile',{'name':'test.json','mimeType':'application/json','buffer':json.dumps(body).encode()})
+  target.locator('#backupStatus').filter(has_text=expected).wait_for(timeout=6000)
+ upload(source,data,'already contains')
+ assert source.is_disabled('#restoreBackup')
+ assert source.evaluate('JSON.parse(localStorage.getItem(storageKey))')==original
+ source.close()
+ fresh=b.new_context(viewport={'width':360,'height':820})
+ dest=fresh.new_page()
+ dest.goto(url)
+ dest.click('#workspaceBackup summary')
+ assert dest.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ upload(dest,{**data,'format':'other'},'Wrong application')
+ upload(dest,{**data,'checksum':'corrupt'},'checksum mismatch')
+ bad=copy.deepcopy(data)
+ bad['workspace']['blocks'][0]['record']='Edited after signing'
+ reason='Ledger verification failed'
+ raw=json.dumps(bad['workspace'],separators=(',',':'),ensure_ascii=False)
+ bad['checksum']=hashlib.sha256((bad['format']+'\n'+raw).encode()).hexdigest()
+ upload(dest,bad,reason)
+ assert dest.is_disabled('#restoreBackup') and dest.evaluate('localStorage.getItem(storageKey)===null')
+ upload(dest,data,'Ready to restore')
+ concurrent=fresh.new_page()
+ concurrent.goto(url)
+ concurrent.fill('#record','keep me')
+ dest.click('#restoreBackup')
+ dest.locator('#backupStatus').filter(has_text='already contains').wait_for()
+ assert dest.evaluate('localStorage.getItem(storageKey)===null')
+ assert concurrent.input_value('#record')=='keep me'
+ concurrent.click('#discardDraft')
+ concurrent.close()
+ upload(dest,data,'Ready to restore')
+ dest.evaluate('''()=>{
+   const save=Storage.prototype.setItem
+   Storage.prototype.setItem=function(){Storage.prototype.setItem=save;throw new DOMException('Full','QuotaExceededError')}
+ }''')
+ dest.click('#restoreBackup')
+ dest.locator('#backupStatus').filter(has_text='Insufficient storage').wait_for()
+ assert dest.evaluate('localStorage.getItem(storageKey)===null')
+ upload(dest,data,'Ready to restore')
+ with dest.expect_navigation():dest.click('#restoreBackup')
+ assert dest.evaluate('JSON.parse(localStorage.getItem(storageKey))')==original
+ assert dest.evaluate('!Object.keys(localStorage).some(key=>key.startsWith(draftPrefix))')
+ fresh.close()
  p=b.new_page()
  p.set_default_timeout(4500)
  errors=[]
