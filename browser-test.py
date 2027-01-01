@@ -111,13 +111,41 @@ with sync_playwright() as pw:
  report_tab.goto(url+'/verify')
  report_tab.locator('#verdict').filter(has_text='101 verified').wait_for()
  reader.goto(url+'/ledger')
+ blocked=tabs.new_page()
+ blocked.set_default_timeout(5500)
+ blocked.add_init_script('''const read=Storage.prototype.getItem
+ Storage.prototype.getItem=function(...args){
+   if(!window.allowed)throw new DOMException('Denied','SecurityError')
+   return read.apply(this,args)
+ }''')
+ blocked.goto(url+'/ledger')
+ blocked.locator('#retryRead').wait_for()
+ blocked.evaluate('window.allowed=true')
+ blocked.click('#retryRead')
+ blocked.locator('#count').filter(has_text='101').wait_for()
+ assert blocked.locator('#list article').count()==50
+ blocked.close()
+
  reader.locator('#count').filter(has_text='101 verified').wait_for()
  reader.fill('#find','#1-')
  reader.select_option('#order','asc')
  reader.click('button:text-is("Last page")')
+ # A burst during a failed read must still fetch the newest version.
+ reader.evaluate('''()=>{
+   const original=api
+   api=(...args)=>{
+     api=original
+     return new Promise((resolve,reject)=>{window.failRead=()=>reject(Error('blocked'))})
+   }
+   dispatchEvent(new StorageEvent('storage',{key:storageKey}))
+ }''')
  writer.evaluate('''()=>{const db=JSON.parse(localStorage.getItem(storageKey))
  db.blocks.length=62
  localStorage.setItem(storageKey,JSON.stringify(db))}''')
+ reader.evaluate('''()=>{
+   for(let i=0;i<4;i++)dispatchEvent(new StorageEvent('storage',{key:storageKey}))
+   failRead()
+ }''')
  reader.locator('#count').filter(has_text='62 verified').wait_for()
  assert reader.input_value('#find')=='#1-' and reader.input_value('#order')=='asc'
  assert reader.locator('#list article').count()==11
@@ -125,6 +153,21 @@ with sync_playwright() as pw:
  with reader.expect_download() as refreshed: reader.click('#save')
  assert [row['height'] for row in json.loads(refreshed.value.path().read_text())]==list(range(1,62))
  assert reader.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ # A persistent read failure blocks stale results, with retry in place.
+ reader.evaluate('''()=>{
+   const original=Storage.prototype.getItem
+   window.allowStorage=()=>{Storage.prototype.getItem=original}
+   Storage.prototype.getItem=()=>{throw new DOMException('Denied','SecurityError')}
+   dispatchEvent(new StorageEvent('storage',{key:storageKey}))
+ }''')
+ reader.locator('#retryRead').wait_for()
+ assert reader.locator('.work').evaluate('el=>el.inert')
+ reader.evaluate('allowStorage()')
+ reader.click('#retryRead')
+ reader.locator('#retryRead').wait_for(state='hidden')
+ assert reader.input_value('#find')=='#1-'
+ assert reader.locator('#list article').count()==11
+
  report_tab.locator('#verdict').filter(has_text='62 verified').wait_for()
  with report_tab.expect_download() as updated: report_tab.click('#save')
  assert json.loads(updated.value.path().read_text())['verified']==62
