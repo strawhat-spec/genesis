@@ -390,6 +390,7 @@ async function start(){
       }
     }
     function addDetailControls(details,b){
+      details.append(el('p',b.localCreatedUtc?'Local creation time (unsigned) · '+b.localCreatedUtc+' UTC':'Creation time unavailable'))
       details.append(el('p',b.signature+'\nVotes: '+b.votes));
       details.append(el('p','Previous digest · '+(b.previous||'First block')))
       const compare=el('button',pinned?'Compare with #'+b.height:'Pin block #'+b.height)

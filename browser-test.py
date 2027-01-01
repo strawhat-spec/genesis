@@ -83,6 +83,13 @@ with sync_playwright() as pw:
  import json
  record=json.loads(block.value.path().read_text())
  assert record['height']==0 and record['digest'] and record['signature']
+ from datetime import datetime
+ datetime.strptime(record['localCreatedUtc'],'%Y-%m-%d %H:%M:%S')
+ assert 'Local creation time (unsigned) · '+record['localCreatedUtc']+' UTC' in p.inner_text('#list')
+ assert p.evaluate('''async()=>{const {blocks}=JSON.parse(localStorage.getItem(storageKey))
+   for(const block of blocks)delete block.localCreatedUtc
+   return (await checkBlocks(blocks)).valid
+ }''')
  click('button:text("Next #1")')
  see('#list','Block 1')
  p.fill('#find','#100')
@@ -127,6 +134,8 @@ with sync_playwright() as pw:
  blocked.close()
 
  reader.locator('#count').filter(has_text='101 verified').wait_for()
+ reader.locator('#list summary').first.click()
+ reader.locator('#list').filter(has_text='Creation time unavailable').wait_for()
  reader.fill('#find','#1-')
  reader.select_option('#order','asc')
  reader.click('button:text-is("Last page")')
@@ -177,6 +186,13 @@ with sync_playwright() as pw:
  assert json.loads(empty.value.path().read_text())['verified']==0
  reader.wait_for_function("document.querySelector('#save').disabled")
  assert reader.locator('#list article').count()==0
+ writer.evaluate('(data)=>localStorage.setItem(storageKey,data)',p.evaluate("localStorage.getItem(storageKey)"))
+ assert writer.evaluate('''async()=>{
+   const {chain}=await api('recent')
+   await api('blocks',{record:'After upgrade',votes:['A','B'],tip:chain.tip})
+   const updated=await api('recent')
+   return updated.chain.valid&&updated.chain.count===102&&!!updated.blocks[0].localCreatedUtc
+ }''')
  tabs.close()
  recent=p.evaluate("""async()=>{
    const {chain,blocks}=await api('recent')

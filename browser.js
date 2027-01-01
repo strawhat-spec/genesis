@@ -113,7 +113,8 @@ async function processRequest({blocks},route,data){
  try{pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}
  catch{throw Error('This browser needs Ed25519 support. Please update it.')}
  const height=blocks.length
- const b={height,previous:chain.tip,proposer:'ABC'[height%3],record:data.record.trim(),votes:JSON.stringify(data.votes),public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
+ // Display-only local metadata. Keep the signed payload compatible with older readers.
+ const b={height,localCreatedUtc:localTime(),previous:chain.tip,proposer:'ABC'[height%3],record:data.record.trim(),votes:JSON.stringify(data.votes),public:hex(await crypto.subtle.exportKey('raw',pair.publicKey))}
  b.signature=hex(await crypto.subtle.sign('Ed25519',pair.privateKey,payload(b)))
  b.digest=hex(await crypto.subtle.digest('SHA-256',payload(b)))
  requireInput(await crypto.subtle.verify('Ed25519',pair.publicKey,decodeHex(b.signature),payload(b)),'Signature check failed')
