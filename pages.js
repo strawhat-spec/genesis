@@ -50,6 +50,7 @@ function bytes(file) {
   });
 }
 function save(name, content, type = 'text/plain') {
+  if(refreshing){feedback('Wait for the latest data before exporting.');return}
   const link = el('a');
   link.href = URL.createObjectURL(new Blob([content], {type}));
   link.download = name;
@@ -66,13 +67,45 @@ function renderList(items,draw){
   $('list').replaceChildren();
   for(const item of items)draw(item);
 }
+// Watch before the initial read so a second tab cannot race startup.
+let refreshing=false,refreshView
+if(route==='ledger'&&typeof storageKey!=='undefined'){
+  function invalidate(){
+    refreshing=true
+    if(refreshView)refreshView()
+  }
+  addEventListener('storage',event=>{
+    if(event.key===storageKey||event.key===null)invalidate()
+  })
+  addEventListener('pageshow',event=>{if(event.persisted)invalidate()})
+}
+function watchSnapshot(read,apply){
+  let version=0,running=false
+  refreshView=async()=>{
+    version++
+    if(running)return
+    running=true
+    try{
+      // Coalesce changes while the previous locked read is in flight.
+      for(;;){
+        const current=version
+        const snapshot=await read()
+        if(current!==version)continue
+        apply(snapshot)
+        refreshing=false
+        break
+      }
+    }catch{feedback('Refresh failed. Reload before exporting.')}
+    finally{running=false}
+  }
+  if(refreshing)refreshView()
+}
 async function start(){
-  const state=await api();
+  let state=await api();
 
   $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed';
   if(route==='ledger'){
-    const byHeight=new Map(state.blocks.map(b=>[b.height,b]))
-    const available=new Set(byHeight.keys())
+    const byHeight=new Map()
     const neighborhood=el('section')
     neighborhood.id='neighborhood'
     neighborhood.hidden=true
@@ -112,10 +145,18 @@ async function start(){
     }
     const proposer=el('select')
     proposer.setAttribute('aria-label','Filter by proposer')
-    option(proposer,'All proposers','')
-    for(const id of [...new Set(state.blocks.map(b=>b.proposer).filter(Boolean))].sort()){
-      option(proposer,'Proposer '+id,id)
+    function indexLedger(){
+      byHeight.clear()
+      for(const b of state.blocks)byHeight.set(b.height,b)
+      const selected=proposer.value
+      const authors=new Set(state.blocks.map(b=>b.proposer).filter(Boolean))
+      if(selected)authors.add(selected)
+      proposer.replaceChildren()
+      option(proposer,'All proposers','')
+      for(const id of [...authors].sort())option(proposer,'Proposer '+id,id)
+      proposer.value=selected
     }
+    indexLedger()
     const restore=el('button','Return to filtered ledger')
     restore.hidden=true
     restore.className='minor'
@@ -237,7 +278,7 @@ async function start(){
     }
     stats.ontoggle=renderStats
     overview.ontoggle=renderDensity
-    // This page searches one immutable ledger snapshot until the next reload.
+    // Search text belongs to a single ledger snapshot.
     const searchText=new Map()
     function matchesText(block,term){
       if(!term)return true
@@ -247,7 +288,6 @@ async function start(){
       return searchText.get(block).includes(term)
     }
     function render(start=0){
-      offset=start
       const term=$('find').value.trim().toLowerCase()
       // Accept the en dash used in the overview and copyable status line.
       // Keep literal record and digest searches unchanged.
@@ -257,6 +297,7 @@ async function start(){
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
         matchesText(b,term)))
       if($('order').value==='asc')shown.reverse()
+      offset=Math.min(start,Math.floor(Math.max(0,shown.length-1)/limit)*limit)
       renderStats()
       renderDensity()
       $('save').disabled=!shown.length
@@ -349,7 +390,7 @@ async function start(){
       inspect.onclick=()=>explore(b)
       details.append(compare,inspect)
       for(const n of [b.height-1,b.height+1]){
-        if(!available.has(n))continue
+        if(!byHeight.has(n))continue
         const jump=el('button',(n<b.height?'Previous':'Next')+' #'+n)
         jump.className='minor'
         jump.onclick=()=>{
@@ -384,14 +425,12 @@ async function start(){
     }
     function draw(){
       chainView.hidden=!shown.length
-      strip.replaceChildren()
       page.max=String(Math.max(1,Math.ceil(shown.length/limit)))
       page.value=String(1+Math.floor(offset/limit))
       controls.hidden=shown.length<=limit
       firstPage.disabled=back.disabled=offset===0
       lastPage.disabled=forward.disabled=offset+limit>=shown.length
       range.textContent=(offset+1)+'–'+Math.min(offset+limit,shown.length)+' of '+shown.length
-      let previous
       renderList(shown.slice(offset,offset+limit),b=>{
         const row=card('list','Block '+b.height,b.record+'\n'+b.digest);
         const details=el('details');
@@ -403,6 +442,16 @@ async function start(){
           details.ontoggle=null
           addDetailControls(details,b)
         }
+        row.append(details);
+      });
+      drawMap()
+    }
+    function drawMap(){
+      strip.replaceChildren()
+      if(!chainView.open)return
+      let previous
+      shown.slice(offset,offset+limit).forEach((b,i)=>{
+        const row=$('list').children[i],details=row.querySelector('details')
         const tile=el('button','#'+b.height+' · '+(b.proposer||'Unknown'))
         tile.className='minor'
         tile.onclick=()=>{
@@ -419,15 +468,29 @@ async function start(){
         }
         previous=b
         strip.append(tile)
-        row.append(details);
-      });
+      })
     }
+    chainView.ontoggle=drawMap
     function changeSelection(){
       restore.hidden=true
       restore.onclick=null
       render()
     }
     render()
+    watchSnapshot(()=>api(),latest=>{
+      state=latest
+      $('count').textContent=state.chain.valid?state.chain.count+' verified blocks':'Check failed'
+      searchText.clear()
+      indexLedger()
+      pinned=null
+      for(const panel of [comparison,neighborhood]){
+        panel.hidden=true
+        panel.replaceChildren()
+      }
+      restore.hidden=true
+      restore.onclick=null
+      render(offset)
+    })
     $('find').oninput=$('order').onchange=proposer.onchange=changeSelection
     $('save').onclick=()=>save('ledger.json',JSON.stringify(shown,null,2),'application/json');
   }else{
