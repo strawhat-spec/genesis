@@ -224,6 +224,29 @@ async function start(){
         histogram.append(pick)
       })
     }
+    // Parse votes and build histogram buttons only for expanded panels.
+    function renderStats(){
+      if(stats.open)return analyzeRecords(shown)
+      totals.replaceChildren()
+      exportStats.disabled=true
+      exportStats.onclick=null
+    }
+    function renderDensity(){
+      if(overview.open)return density()
+      histogram.replaceChildren()
+      caption.textContent=''
+    }
+    stats.ontoggle=renderStats
+    overview.ontoggle=renderDensity
+    // This page searches one immutable ledger snapshot until the next reload.
+    const searchText=new Map()
+    function matchesText(block,term){
+      if(!term)return true
+      if(!searchText.has(block)){
+        searchText.set(block,[block.height,block.record,block.digest].join(' ').toLowerCase())
+      }
+      return searchText.get(block).includes(term)
+    }
     function render(start=0){
       offset=start
       const term=$('find').value.trim().toLowerCase()
@@ -231,10 +254,10 @@ async function start(){
       const range=onward||/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
       const first=Number(range?.[1]),last=onward?Infinity:Number(range?.[2]??range?.[1])
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
-        [b.height,b.record,b.digest].join(' ').toLowerCase().includes(term)))
+        matchesText(b,term)))
       if($('order').value==='asc')shown.reverse()
-      analyzeRecords(shown)
-      density()
+      renderStats()
+      renderDensity()
       $('save').disabled=!shown.length
       // Report the full filtered selection, including off-screen pages.
       let low=Infinity,high=-Infinity

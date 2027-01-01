@@ -108,6 +108,9 @@ with sync_playwright() as pw:
  see('#list','Block 100')
  assert p.locator('#list article').count()==50
  assert not p.locator('#list details button').count()
+ # A collapsed panel should not build a histogram or compute vote totals.
+ assert p.locator('#density button').count()==0
+ assert p.locator('#ledgerStats progress').count()==0
  summary=p.get_by_text('Signature & votes · Block #100',exact=True)
  summary.focus()
  summary.press('Enter')
@@ -139,6 +142,16 @@ with sync_playwright() as pw:
  assert p.input_value('#find')=='#98-100'
  p.fill('#find','')
  click('#density summary')
+ p.fill('#find','#5-10')
+ assert p.locator('#density button').count()==0
+ assert p.locator('#ledgerStats progress').count()==0
+ click('#density summary')
+ see('#density','6 of 101 blocks')
+ click('#ledgerStats summary')
+ see('#ledgerStats','6 matching blocks')
+ click('#ledgerStats summary')
+ click('#density summary')
+ p.fill('#find','')
  click('summary:text("Block map")')
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
