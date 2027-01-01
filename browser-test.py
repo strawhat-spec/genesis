@@ -106,6 +106,10 @@ with sync_playwright() as pw:
  reader=tabs.new_page()
  reader.set_default_timeout(5500)
  writer.evaluate('(data)=>localStorage.setItem(storageKey,data)',p.evaluate("localStorage.getItem(storageKey)"))
+ report_tab=tabs.new_page()
+ report_tab.set_default_timeout(5500)
+ report_tab.goto(url+'/verify')
+ report_tab.locator('#verdict').filter(has_text='101 verified').wait_for()
  reader.goto(url+'/ledger')
  reader.locator('#count').filter(has_text='101 verified').wait_for()
  reader.fill('#find','#1-')
@@ -121,7 +125,13 @@ with sync_playwright() as pw:
  with reader.expect_download() as refreshed: reader.click('#save')
  assert [row['height'] for row in json.loads(refreshed.value.path().read_text())]==list(range(1,62))
  assert reader.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ report_tab.locator('#verdict').filter(has_text='62 verified').wait_for()
+ with report_tab.expect_download() as updated: report_tab.click('#save')
+ assert json.loads(updated.value.path().read_text())['verified']==62
  writer.evaluate('localStorage.clear()')
+ report_tab.locator('#verdict').filter(has_text='No records yet').wait_for()
+ with report_tab.expect_download() as empty: report_tab.click('#save')
+ assert json.loads(empty.value.path().read_text())['verified']==0
  reader.wait_for_function("document.querySelector('#save').disabled")
  assert reader.locator('#list article').count()==0
  tabs.close()
@@ -196,6 +206,7 @@ with sync_playwright() as pw:
  click('#density summary')
  p.fill('#find','')
  click('summary:text("Block map")')
+ p.locator('[aria-label="Matching previous digest"]').nth(48).wait_for()
  assert p.locator('[aria-label="Matching previous digest"]').count()==49
  click('button:text("#99 · A")')
  assert p.locator('#list details[open] summary:focus').count()==1
