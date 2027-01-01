@@ -250,8 +250,10 @@ async function start(){
     function render(start=0){
       offset=start
       const term=$('find').value.trim().toLowerCase()
-      const onward=/^#(\d+)\s*-$/.exec(term)
-      const range=onward||/^#(\d+)(?:\s*-\s*#?(\d+))?$/.exec(term)
+      // Accept the en dash used in the overview and copyable status line.
+      // Keep literal record and digest searches unchanged.
+      const onward=/^#(\d+)\s*[-–]$/.exec(term)
+      const range=onward||/^#(\d+)(?:\s*[-–]\s*#?(\d+))?$/.exec(term)
       const first=Number(range?.[1]),last=onward?Infinity:Number(range?.[2]??range?.[1])
       shown=state.blocks.filter(b=>(!proposer.value||b.proposer===proposer.value)&&(range?b.height>=first&&b.height<=last:
         matchesText(b,term)))
