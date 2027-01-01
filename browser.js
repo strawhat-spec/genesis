@@ -85,6 +85,7 @@ async function api(route='state',data){
     if(updated!==raw){
       requireInput(updated.length<workspaceLimit,'Local storage limit reached. Export your work before clearing it.')
       localStorage.setItem(storageKey,updated)
+      invalidateSmartSearch()
     }
     return result
   }
@@ -329,3 +330,100 @@ async function validateBackup(db){
   return db.blocks.length+' verified blocks'
 }
 setupBackup()
+
+// Keep the existing filters available even when optional model assets are offline.
+let invalidateSmartSearch=()=>{}
+function setupSmartSearch(){
+  const anchor=document.getElementById('chain')
+  if(!anchor)return
+  const panel=document.createElement('details')
+  panel.id='smartSearch'
+  panel.innerHTML=`<summary>Search blocks by meaning <span>Local AI</span></summary>
+    <p id="smartHelp">Compares up to 100 newest verified block records. Uses the first 400 characters per match. First search downloads about 34 MB. Runs on this device with no paid API.</p>
+    <form role="search" aria-label="Search block records by meaning">
+      <label for="smartQuery">Describe what you need</label>
+      <div class="row"><input id="smartQuery" type="search" autocomplete="off" maxlength="240"
+        aria-describedby="smartHelp" placeholder="e.g. a contract was approved" required>
+        <button type="submit">Search by meaning</button>
+        <button id="smartStop" class="minor" type="button" hidden>Cancel</button>
+      </div>
+    </form>
+    <p role="status" id="smartStatus"></p><ol id="smartResults"></ol>`
+  anchor.after(panel)
+  const form=panel.querySelector('form'),query=panel.querySelector('input')
+  const start=form.querySelector('[type=submit]'),stop=panel.querySelector('#smartStop')
+  const status=panel.querySelector('#smartStatus'),results=panel.querySelector('ol')
+  let current=null
+  function reset(message){
+    current?.abort()
+    current=null
+    start.disabled=false
+    stop.hidden=true
+    results.replaceChildren()
+    status.textContent=message
+  }
+  invalidateSmartSearch=()=>{
+    if(current||results.childElementCount)reset('Workspace changed. Search again for updated matches.')
+  }
+  addEventListener('storage',e=>{if(e.key===null||e.key===storageKey)invalidateSmartSearch()})
+  addEventListener('pagehide',()=>reset(''))
+  panel.ontoggle=()=>{if(!panel.open)reset('')}
+  query.oninput=()=>reset('')
+  stop.onclick=()=>{reset('Search cancelled.');query.focus()}
+  async function records(){
+    const state=await api()
+    if(!state.chain.valid)throw Error('Verification failed. Inspect the ledger before searching.')
+    return state.blocks.slice(0,100).map(b=>({
+      title:'Block #'+b.height+' · Proposer '+b.proposer,
+      text:b.record,
+      open:()=>{
+        document.getElementById('height').value=b.height
+        display([b])
+        const target=document.getElementById('results')
+        target.tabIndex=-1
+        target.focus()
+      }
+    }))
+  }
+  function addMatch(row){
+    const item=document.createElement('li'),open=document.createElement('button'),body=document.createElement('p')
+    open.type='button'
+    open.className='minor'
+    open.textContent=row.title
+    open.onclick=async()=>{
+      try{await row.open()}catch{reset('Could not open this match. Check browser storage.')}
+    }
+    body.textContent=row.text.length>400?row.text.slice(0,400)+'…':row.text
+    item.append(open,body)
+    results.append(item)
+  }
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    const term=query.value.trim()
+    if(!term){reset('Enter a description.');query.focus();return}
+    reset('Reading local records…')
+    const task=new AbortController()
+    current=task
+    start.disabled=true
+    stop.hidden=false
+    let rows
+    try{
+      rows=await records()
+      if(current!==task)return
+      if(!rows.length){status.textContent='Append a record before searching.';return}
+      status.textContent='Loading local search and comparing '+rows.length+' blocks…'
+      const {rank}=await import('/smart.mjs')
+      if(current!==task)return
+      const matches=await rank(term,rows.map(r=>r.text.slice(0,400)),task.signal)
+      if(current!==task)return
+      for(const hit of matches.slice(0,5))addMatch(rows[hit.index])
+      status.textContent=results.childElementCount?
+        'Closest matches from '+rows.length+' blocks. Choose a result to open it.':'No matches. Try another description.'
+    }catch{
+      if(current===task)reset(rows?'Local search is unavailable. Retry or use the regular search.':'Cannot read a verified ledger. Check verification and storage.')
+    }finally{
+      if(current===task){current=null;start.disabled=false;stop.hidden=true}
+    }
+  }
+}
+setupSmartSearch()
