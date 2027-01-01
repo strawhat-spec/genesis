@@ -252,6 +252,18 @@ with sync_playwright() as pw:
  p.fill('#find','#02-#80')
  with p.expect_download() as subset: click('#save')
  assert [r['height'] for r in json.loads(subset.value.path().read_text())]==list(range(2,81))
+ # Follow two adjacent blocks without losing the original page and selection.
+ click('button:text("Next page")')
+ click('#list summary >> nth=0')
+ click('button:text-is("Previous #51")')
+ assert p.is_visible('button:text("Return to filtered ledger")')
+ click('#list summary')
+ click('button:text-is("Previous #50")')
+ click('button:text("Return to filtered ledger")')
+ assert p.input_value('#find')=='#02-#80'
+ assert p.locator('#list details[open] summary:focus').inner_text().endswith('#52')
+ with p.expect_download() as page: click('button:text("Save current page")')
+ assert [r['height'] for r in json.loads(page.value.path().read_text())]==list(range(52,81))
  p.fill('#find','#100')
  see('#list','Block 100')
  click('#list summary')
@@ -260,6 +272,7 @@ with sync_playwright() as pw:
  assert p.locator('#list details[open] summary:focus').count()==1
  assert p.locator('#list h3').first.inner_text()=='Block 100'
  p.select_option('#order','desc')
+ assert p.is_hidden('button:text("Return to filtered ledger")')
  p.fill('#find','#12')
  click('#list summary')
  click('button:text("Show in full ledger")')
