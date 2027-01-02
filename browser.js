@@ -385,7 +385,7 @@ function setupSmartSearch(){
       }
     }))
   }
-  function addMatch(row){
+  function addMatch(row,detail){
     const item=document.createElement('li'),open=document.createElement('button'),body=document.createElement('p')
     open.type='button'
     open.className='minor'
@@ -394,7 +394,9 @@ function setupSmartSearch(){
       try{await row.open()}catch{reset('Could not open this match. Check browser storage.')}
     }
     body.textContent=row.text.length>400?row.text.slice(0,400)+'…':row.text
-    item.append(open,body)
+    const hint=document.createElement("small")
+    hint.textContent=detail
+    item.append(open,body,hint)
     results.append(item)
   }
   form.onsubmit=async event=>{
@@ -416,7 +418,26 @@ function setupSmartSearch(){
       if(current!==task)return
       const matches=await rank(term,rows.map(r=>r.text.slice(0,400)),task.signal)
       if(current!==task)return
-      for(const hit of matches.slice(0,5))addMatch(rows[hit.index])
+      const top=matches.slice(0,5).map(hit=>rows[hit.index])
+      const lines=top.flatMap((row,i)=>row.text.slice(0,400).split(/(?<=[.!?])\s+|\n+/)
+        .map(text=>text.trim()).filter(Boolean).slice(0,4).map(text=>({i,text})))
+      const keyLines=new Map()
+      if(lines.length>top.length){
+        try{
+          const order=await rank(term,lines.map(line=>line.text),task.signal)
+          for(const hit of order){
+            const {i,text}=lines[hit.index]
+            if(!keyLines.has(i))keyLines.set(i,text)
+          }
+        }catch{ /* The verified records are still usable. */ }
+      }
+      if(current!==task)return
+      for(const [i,row] of top.entries()){
+        const line=keyLines.get(i)
+        const peers=rows.filter(r=>r.text===row.text).length
+        addMatch(row,(line&&line!==row.text?'Key excerpt · '+line+' · ':'')+
+          'Verified record · '+peers+' identical entr'+(peers===1?'y':'ies')+' in search window')
+      }
       status.textContent=results.childElementCount?
         'Closest matches from '+rows.length+' blocks. Choose a result to open it.':'No matches. Try another description.'
     }catch{
