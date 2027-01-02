@@ -37,7 +37,7 @@ with sync_playwright() as pw:
  assert not any(path.endswith(('.mjs','.onnx','.wasm')) for path in urls)
  page.evaluate('''async()=>{
    let tip=''
-   for(const record of ['The school cafeteria served lunch','The office rental agreement was signed by the board','The vegetable garden needs watering']){
+   for(const record of ['The school cafeteria served lunch','The office rental agreement was signed by the board. The rain stopped.','The vegetable garden needs watering']){
      tip=(await api('blocks',{record,votes:['A','B'],tip})).chain.tip
    }
  }''')
@@ -59,6 +59,7 @@ with sync_playwright() as pw:
  page.locator('#smartStatus').filter(has_text='Closest matches').wait_for(timeout=125000)
  result=page.locator('#smartResults li').first
  assert 'rental agreement' in result.inner_text(),result.inner_text()
+ assert 'Key excerpt · The office rental agreement' in result.locator('small').inner_text()
  assert any(path.endswith('/minilm.onnx') for path in urls)
  assert all(path.startswith(url+'/') for path in urls),urls
  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
